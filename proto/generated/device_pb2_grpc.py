@@ -3,7 +3,7 @@
 import grpc
 import warnings
 
-import device_pb2 as device__pb2
+from . import device_pb2 as device__pb2  # 改为相对导入以支持包内引用（原生成代码为扁平导入）
 
 GRPC_GENERATED_VERSION = '1.84.0'
 GRPC_VERSION = grpc.__version__

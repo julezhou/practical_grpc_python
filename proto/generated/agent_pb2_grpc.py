@@ -3,7 +3,7 @@
 import grpc
 import warnings
 
-import agent_pb2 as agent__pb2
+from . import agent_pb2 as agent__pb2  # 改为相对导入以支持包内引用（原生成代码为扁平导入）
 from google.protobuf import empty_pb2 as google_dot_protobuf_dot_empty__pb2
 
 GRPC_GENERATED_VERSION = '1.84.0'
