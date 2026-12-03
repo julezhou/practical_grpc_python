@@ -19,7 +19,7 @@ grpc:
 bluetooth:
   scan:
     timeout: 10
-    interval: 5
+    interval: 1
 
   connection:
     timeout: 15

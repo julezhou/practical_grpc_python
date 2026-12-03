@@ -1,0 +1,72 @@
+# 用于存放该程序中所有的全局变量
+import os
+
+from dataclasses import dataclass, field
+from threading import Lock
+from typing import Any
+from main.app_config import config
+
+
+@dataclass
+class AppState:
+    """AppState: 用于存放该程序中所有的全局变量"""
+    # ---------- agent 服务基本信息 ----------
+    # agent 名称
+    agent_name: str = config.get("app.name", "unknown")
+    # agent 版本
+    agent_version: str = config.get("app.version", "unknown")
+    # agent 调试状态
+    agent_debug: bool = config.get("app.debug", False)
+
+    # ---------- grpc 服务基本信息 ----------
+    # gRPC 服务地址
+    grpc_host: str = config.get("grpc.host", "0.0.0.0")
+    # gRPC 服务端口
+    grpc_port: int = config.get("grpc.port", 50051)
+    # gRPC 服务线程池大小
+    grpc_max_workers: int = config.get("grpc.max_workers", 10)
+
+    # ---------- 蓝牙连接 基本信息 ----------
+    # 蓝牙扫描状态
+    bluetooth_scanning: bool = False
+    # 蓝牙扫描超时
+    bluetooth_scan_timeout: int = config.get("bluetooth.scan.timeout", 10)
+    # 蓝牙扫描间隔
+    bluetooth_scan_interval: int = config.get("bluetooth.scan.interval", 1)
+    # 蓝牙已经扫描到的设备数量
+    bluetooth_device_count: int = 0
+    # 蓝牙已经连接的设备数量
+    bluetooth_connected_device_count: int = 0
+    # 蓝牙设备列表
+    bluetooth_device_list: list[str] = field(default_factory=list)
+    # 已连接的蓝牙设备信息列表
+    bluetooth_connected_device_list: list[str] = field(default_factory=list)
+
+    # ---------- 动态扩展容器 ----------
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    # ---------- 内部锁（不参与比较/序列化） ----------
+    _lock: Lock = field(default_factory=Lock, repr=False, compare=False)
+
+    # ---------- 线程安全的便捷方法 ----------
+    def incr_bluetooth_scanning(self, status: bool) -> int:
+        with self._lock:
+            self.bluetooth_scanning = status
+            return self.bluetooth_scanning
+    def incr_bluetooth_connected_device_count(self) -> int:
+        with self._lock:
+            self.bluetooth_connected_device_count += 1
+            return self.bluetooth_connected_device_count
+
+    def decr_bluetooth_connected_device_count(self) -> int:
+        with self._lock:
+            self.decr_bluetooth_connected_device_count -= 1
+            return self.decr_bluetooth_connected_device_count
+
+    def add_bluetooth_connected_device_list(self, device: str) -> None:
+        with self._lock:
+            self.bluetooth_connected_device_list.append(device)
+
+
+# 全局唯一实例
+info = AppState()

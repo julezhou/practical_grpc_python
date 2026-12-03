@@ -1,6 +1,7 @@
 # 蓝牙代理服务：实现 agent.proto 中 AgentService 定义的 RPC 接口
 from proto.generated import agent_pb2, agent_pb2_grpc, result_pb2
-from main.application_config import config  # 配置单例（小写实例，不是 Config 类）
+
+import main.app_info as app_info
 
 
 class AgentServer(agent_pb2_grpc.AgentServiceServicer):
@@ -20,16 +21,16 @@ class AgentServer(agent_pb2_grpc.AgentServiceServicer):
                 message="success",
                 request_id="1234567890"
             ),
-            status="Health",                    # 服务状态描述
-            name=config.get("app.name"),        # 应用名称（来自配置文件）
-            version=config.get("app.version"),  # 应用版本（来自配置文件）
+            status="Health",  # 服务状态描述
+            name=app_info.info.agent_name,  # 应用名称（来自配置文件）
+            version=app_info.info.agent_version,  # 应用版本（来自配置文件）
             # ble：蓝牙状态明细（BluetoothAgentStatusDto 定义在 agent_pb2 中）
             ble=agent_pb2.BluetoothAgentStatusDto(
-                closed=False,                   # 服务未关闭
-                scanning=False,                 # 未在扫描
-                discovered_count=0,             # 已发现的设备数量
-                connected_count=0,              # 已连接的设备数量
-                connected_devices=[]            # 已连接设备列表（repeated 字段需要列表，不能传字符串）
+                closed=False,  # 服务未关闭
+                scanning=app_info.info.bluetooth_scanning,  # 未在扫描
+                discovered_count=app_info.info.bluetooth_device_count,  # 已发现的设备数量
+                connected_count=app_info.info.bluetooth_connected_device_count,  # 已连接的设备数量
+                connected_devices=app_info.info.bluetooth_connected_device_list  # 已连接设备列表（repeated 字段需要列表，不能传字符串）
             )
         )
 
@@ -44,9 +45,9 @@ class AgentServer(agent_pb2_grpc.AgentServiceServicer):
                 message="success",
                 request_id="1234567890"
             ),
-            closed=False,                       # 服务未关闭
-            scanning=False,                     # 未在扫描
-            discovered_count=0,                 # 已发现的设备数量
-            connected_count=0,                  # 已连接的设备数量
-            connected_devices=[]                # 已连接设备列表（repeated 字段需要列表，不能传字符串）
+            closed=False,  # 服务未关闭
+            scanning=app_info.info.bluetooth_scanning,  # 未在扫描
+            discovered_count=app_info.info.bluetooth_device_count,  # 已发现的设备数量
+            connected_count=app_info.info.bluetooth_connected_device_count,  # 已连接的设备数量
+            connected_devices=app_info.info.bluetooth_connected_device_list  # 已连接设备列表（repeated 字段需要列表，不能传字符串）
         )

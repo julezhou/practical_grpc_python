@@ -3,9 +3,10 @@ from concurrent import futures  # 线程池：gRPC 用它并发处理客户端�
 
 import grpc  # gRPC 核心库
 
+import main.app_info as app_info
+
 from proto.generated import agent_pb2_grpc  # protoc 生成的服务注册代码
 from main.agent_server import AgentServer  # 蓝牙代理服务实现（注意带上包名 main.）
-from main.application_config import config  # 配置单例（小写实例，不是 Config 类）
 
 
 class GrpcServer:
@@ -16,9 +17,9 @@ class GrpcServer:
 
     def __init__(self):
         # 从 config/config.yaml 读取监听地址、端口和线程池大小，读不到时用默认值
-        self.host = config.get("grpc.host", "0.0.0.0")
-        self.port = config.get("grpc.port", 9090)
-        self.max_workers = config.get("grpc.max_workers", 10)
+        self.host = app_info.info.grpc_host
+        self.port = app_info.info.grpc_port
+        self.max_workers = app_info.info.grpc_max_workers
         # gRPC 服务器实例，延迟到 start() 时才创建
         self.server = None
 
