@@ -3,9 +3,9 @@
 import grpc
 import warnings
 
-from . import event_pb2 as event__pb2  # 改为相对导入以支持包内引用（原生成代码为扁平导入）
+from . import event_pb2 as event__pb2
 
-GRPC_GENERATED_VERSION = '1.84.0'
+GRPC_GENERATED_VERSION = '1.85.4'
 GRPC_VERSION = grpc.__version__
 _version_not_supported = False
 
