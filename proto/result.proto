@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package agent;
+
+option java_package = "com.jule.proto.agent";
+option java_multiple_files = true;
+import "google/protobuf/any.proto";
+
+// 通用操作响应
+message ResultInfo {
+  // 是否成功
+  bool success = 1;
+
+  // 响应信息
+  string message = 2;
+
+  // 请求编号
+  string request_id = 3;
+}
+
+message Result {
+  ResultInfo info = 1;
+  google.protobuf.Any data = 2;
+}

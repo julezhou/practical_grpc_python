@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+package agent;
+option java_package = "com.jule.proto.agent";
+option java_multiple_files = true;
+import "google/protobuf/empty.proto";
+import "page.proto";
+import "result.proto";
+
+service DeviceService {
+  // 开始扫描设备
+  rpc StartScan (IntegerBo) returns (DevicePage);
+  // 获取扫描结果
+  rpc ConnectDevice (ConnectBo) returns (BluetoothApiConnectVo);
+  rpc DisconnectDevice (DisconnectBo) returns (BluetoothApiConnectVo);
+  rpc WriteCharacteristic (WriteCharacteristicBo) returns (BluetoothApiWriteVo);
+  rpc SubscribeCharacteristic (SubscribeBo) returns (BluetoothApiSubscribeVo);
+  rpc UnsubscribeCharacteristic (SubscribeBo) returns (BluetoothApiSubscribeVo);
+}
+
+message IntegerBo {
+  // 扫描超时时间，单位为秒
+  int32 timeout = 1;
+}
+message DevicePage {
+  PageInfo info = 1;
+  // 设备列表
+  repeated BluetoothApiDeviceDto devices = 2;
+}
+
+message BluetoothApiDeviceDto {
+  // 设备地址
+  string address = 1;
+  // 设备名称
+  string name = 2;
+  // 信号强度
+  int32 rssi = 3;
+  // 服务UUID列表
+  repeated string service_uuids = 4;
+  // 是否可连接
+  bool connectable = 5;
+}
+
+message BluetoothApiDeviceVo {
+  ResultInfo info = 1;
+  // 设备地址
+  string address = 2;
+  // 设备名称
+  string name = 3;
+  // 信号强度
+  int32 rssi = 4;
+  // 服务UUID列表
+  repeated string service_uuids = 5;
+  // 是否可连接
+  bool connectable = 6;
+}
+
+message ConnectBo {
+  // 设备地址
+  string address = 1;
+  // 是否自动重连
+  bool auto_reconnect = 2;
+}
+
+message DisconnectBo {
+  // 设备地址
+  string address = 1;
+}
+
+message BluetoothApiConnectVo {
+  ResultInfo info = 1;
+  // 设备地址
+  string address = 2;
+  // 是否已连接
+  bool connected = 3;
+  // 是否已连接
+  bool already_connected = 4;
+}
+
+message WriteCharacteristicBo {
+  // 设备地址
+  string address = 1;
+  // 特征UUID
+  string characteristic_uuid = 2;
+  // 数据，以十六进制字符串表示
+  string data_hex = 3;
+  // 是否等待响应
+  bool response = 4;
+}
+
+message BluetoothApiWriteVo {
+  ResultInfo info = 1;
+  // 设备地址
+  string address = 2;
+  // 特征UUID
+  string characteristic_uuid = 3;
+  // 数据长度
+  int32 length = 4;
+  // 数据，以十六进制字符串表示
+  string data_hex = 5;
+  // 是否等待响应
+  bool response = 6;
+}
+
+message SubscribeBo {
+  // 设备地址
+  string address = 1;
+  // 特征UUID
+  string characteristic_uuid = 2;
+}
+
+message BluetoothApiSubscribeVo {
+  ResultInfo info = 1;
+  // 设备地址
+  string address = 2;
+  // 特征UUID
+  string characteristic_uuid = 3;
+  // 是否订阅
+  bool subscribed = 4;
+  // 是否已订阅
+  bool already_subscribed = 5;
+}
