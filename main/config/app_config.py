@@ -1,6 +1,7 @@
 # 配置加载管理器
 import os
 import yaml
+import main.config.pro_info as pro_info
 from pathlib import Path
 from typing import Any
 
@@ -10,10 +11,10 @@ class Config:
 
     def __init__(self):
         # 获取项目根目录
-        self.root_path = Path(__file__).resolve().parent.parent
+        self.root_path = pro_info.info.project_root
 
         # 获取环境
-        self.env = os.getenv("APP_ENV", "dev")
+        self.env = pro_info.info.run_env
 
         # 主配置文件
         config_path = self.root_path / "config" / "config.yaml"

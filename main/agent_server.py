@@ -1,7 +1,7 @@
 # 蓝牙代理服务：实现 agent.proto 中 AgentService 定义的 RPC 接口
 from proto.generated import agent_pb2, agent_pb2_grpc, result_pb2
 
-import main.app_info as app_info
+import main.config.app_info as app_info
 
 
 class AgentServer(agent_pb2_grpc.AgentServiceServicer):

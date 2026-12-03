@@ -1,4 +1,15 @@
 # gRPC 服务入口：创建、启动并常驻运行 gRPC 服务器
+import os
+from pathlib import Path
+
+import main.config.pro_info as pro_info
+
+pro_info.info.project_root = Path(__file__).resolve().parent
+pro_info.info.run_env = os.getenv("APP_ENV", "dev")
+print(f"Project Root: {pro_info.info.project_root}")
+print(f"Run Env: {pro_info.info.run_env}")
+
+import main.config.app_info as app_info
 from main.grpc_server import GrpcServer
 
 
@@ -22,4 +33,13 @@ def grpc_server():
 
 # 按装订区域中的绿色按钮以运行脚本。
 if __name__ == '__main__':
+    # agent基本信息
+    print(f"""
+    ====== Agent Info ======
+    Agent Run Env: {pro_info.info.run_env},
+    Agent Name: {app_info.info.agent_name},
+    Agent Version: {app_info.info.agent_version},
+    Agent Debug: {app_info.info.agent_debug}
+    """)
+
     grpc_server()

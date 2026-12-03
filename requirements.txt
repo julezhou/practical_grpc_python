@@ -2,9 +2,9 @@
 # 可手工修改，重新执行 env_init.sh 会按最新清单安装
 
 # gRPC 核心库：提供 gRPC 服务端 / 客户端运行时
-grpcio==1.85.4
+grpcio==1.84.0
 # protoc 编译插件：compile.sh 生成 gRPC 代码时使用
-grpcio-tools==1.85.4
+grpcio-tools==1.84.0
 # protobuf 运行时：消息序列化 / 反序列化
 protobuf==7.36.2
 # YAML 解析库：application_config.py 读取 config 下的配置文件

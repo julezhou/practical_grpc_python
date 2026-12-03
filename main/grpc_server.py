@@ -3,10 +3,10 @@ from concurrent import futures  # 线程池：gRPC 用它并发处理客户端�
 
 import grpc  # gRPC 核心库
 
-import main.app_info as app_info
+import main.config.app_info as app_info
 
 from proto.generated import agent_pb2_grpc  # protoc 生成的服务注册代码
-from main.agent_server import AgentServer  # 蓝牙代理服务实现（注意带上包名 main.）
+from .agent_server import AgentServer  # 蓝牙代理服务实现（注意带上包名 main.）
 
 
 class GrpcServer:

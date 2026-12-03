@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass, field
 from threading import Lock
 from typing import Any
-from main.app_config import config
+from .app_config import config
 
 
 @dataclass
