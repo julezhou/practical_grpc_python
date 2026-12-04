@@ -17,14 +17,26 @@ grpc:
 
 # 蓝牙配置
 bluetooth:
+  # 扫描
   scan:
+    # 扫描时间
     timeout: 10
-    interval: 1
-
-  connection:
+  # 连接
+  connect:
+    # 连接操作超时
     timeout: 15
-    retry_count: 3
-    retry_interval: 2
+    # 最大连接设备数量
+    max_count: 10
+  # 重连
+  reconnect:
+    # 自动重连
+    auto: true
+    # 重连间隔
+    interval: 5
+    # 重连间隔最大值
+    interval_max: 60
+    # 最大重连次数
+    attempt_max: 10
 
 # 日志配置
 logging:

@@ -67,6 +67,7 @@ grpcio-tools==1.84.0
 protobuf==7.36.2
 # YAML 解析库：application_config.py 读取 config 下的配置文件
 PyYAML==6.0.4
+bleak>=1.0.0
 EOF
 fi
 

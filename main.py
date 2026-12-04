@@ -39,7 +39,7 @@ if __name__ == '__main__':
     # agent基本信息
     print(f"""
     ====== Agent Info ======
-    Agent Run Env: {pro_info.info.run_env},
+    Agent Run Env: {color_bool(pro_info.info.run_env != "dev", pro_info.info.run_env)},
     Agent Name: {app_info.info.agent_name},
     Agent Version: {app_info.info.agent_version},
     Agent Debug: {color_bool(app_info.info.agent_debug, app_info.info.agent_debug)}

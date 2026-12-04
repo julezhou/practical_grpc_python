@@ -29,10 +29,20 @@ class AppState:
     # ---------- 蓝牙连接 基本信息 ----------
     # 蓝牙扫描状态
     bluetooth_scanning: bool = False
-    # 蓝牙扫描超时
+    # 蓝牙-扫描-超时
     bluetooth_scan_timeout: int = config.get("bluetooth.scan.timeout", 10)
-    # 蓝牙扫描间隔
-    bluetooth_scan_interval: int = config.get("bluetooth.scan.interval", 1)
+    # 蓝牙-连接-超时
+    bluetooth_connect_timeout: int = config.get("bluetooth.connect.timeout", 15)
+    # 蓝牙-连接-最大设备数
+    bluetooth_connect_max_count: int = config.get("bluetooth.connect.max_count", 10)
+    # 蓝牙-重连-自动重连
+    bluetooth_reconnect_auto: bool = config.get("bluetooth.reconnect.auto", True)
+    # 蓝牙-重连-间隔
+    bluetooth_reconnect_interval: int = config.get("bluetooth.reconnect.interval", 5)
+    # 蓝牙-重连-间隔最大值
+    bluetooth_reconnect_interval_max: int = config.get("bluetooth.reconnect.interval_max", 60)
+    # 蓝牙-重连-最大重连次数
+    bluetooth_reconnect_attempt_max: int = config.get("bluetooth.reconnect.attempt_max", 10)
     # 蓝牙已经扫描到的设备数量
     bluetooth_device_count: int = 0
     # 蓝牙已经连接的设备数量
