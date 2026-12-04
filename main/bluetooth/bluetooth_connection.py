@@ -267,7 +267,6 @@ class BluetoothConnection:
         )
 
         try:
-
             while (
                     not self.manual_disconnect
                     and self.reconnect_attempts
@@ -296,7 +295,7 @@ class BluetoothConnection:
 
                     self.device = device
 
-                    await self.connect()
+                    await self.manager.reconnect_connection(self)
 
                     if self.is_connected:
                         await self._restore_notifications()

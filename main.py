@@ -2,13 +2,29 @@
 import os
 from pathlib import Path
 
+from typing_extensions import runtime
+
 import main.config.pro_info as pro_info
 
 pro_info.info.project_root = Path(__file__).resolve().parent
 pro_info.info.run_env = os.getenv("APP_ENV", "dev")
 
 import main.config.app_info as app_info
+import main.bluetooth.bluetooth_runtime as BluetoothRuntime
 from main.grpc_server import GrpcServer
+
+
+def bluetooth_server():
+    """启动蓝牙服务器并阻塞等待，直到收到终止信号或出错"""
+    try:
+        runtime = BluetoothRuntime()
+        runtime.start()
+        runtime.submit(
+            _register_event()
+        )
+        # runtime.wait()
+    except Exception as e:
+        print(f"启动蓝牙服务器时出错: {e}")
 
 
 def grpc_server():
@@ -44,5 +60,7 @@ if __name__ == '__main__':
     Agent Version: {app_info.info.agent_version},
     Agent Debug: {color_bool(app_info.info.agent_debug, app_info.info.agent_debug)}
     """)
+    bluetooth_server()
+    print("Bluetooth server started")
 
     grpc_server()

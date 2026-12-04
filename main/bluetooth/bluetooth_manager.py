@@ -365,3 +365,24 @@ class BluetoothManager:
         self.devices.clear()
 
         return result
+
+    async def reconnect_connection(self, connection):
+        """重新连接指定的设备"""
+        async with self._connect_lock:
+            active_count = sum(
+                1 for item in self.connections.values()
+                if item.is_connected and item is not connection
+            )
+
+            if active_count >= self.max_connections:
+                raise BluetoothConnectionLimitException(
+                    "当前蓝牙连接数量已达到上限，等待空闲连接"
+                )
+
+            device = await self.resolve_device(
+                connection.address
+            )
+
+            connection.device = device
+
+            await connection.connect()
