@@ -1,5 +1,5 @@
 # 蓝牙代理服务：实现 agent.proto 中 AgentService 定义的 RPC 接口
-from proto.generated import agent_pb2, agent_pb2_grpc, result_pb2
+from proto.generated import agent_pb2, agent_pb2_grpc
 
 import main.config.app_info as app_info
 
@@ -16,11 +16,9 @@ class AgentServer(agent_pb2_grpc.AgentServiceServicer):
         # 构造健康信息响应对象
         return agent_pb2.BluetoothAgentHealthVo(
             # info：通用操作结果（ResultInfo 的字段名是 success，不是 code）
-            info=result_pb2.ResultInfo(
-                success=True,
-                message="success",
-                request_id="1234567890"
-            ),
+            success=True,
+            message="success",
+            request_id="1234567890",
             status="Health",  # 服务状态描述
             name=app_info.info.agent_name,  # 应用名称（来自配置文件）
             version=app_info.info.agent_version,  # 应用版本（来自配置文件）
@@ -40,11 +38,9 @@ class AgentServer(agent_pb2_grpc.AgentServiceServicer):
         # 构造状态信息响应对象
         return agent_pb2.BluetoothAgentStatusVo(
             # info：通用操作结果（ResultInfo 的字段名是 success，不是 code）
-            info=result_pb2.ResultInfo(
-                success=True,
-                message="success",
-                request_id="1234567890"
-            ),
+            success=True,
+            message="success",
+            request_id="1234567890",
             closed=False,  # 服务未关闭
             scanning=app_info.info.bluetooth_scanning,  # 未在扫描
             discovered_count=app_info.info.bluetooth_device_count,  # 已发现的设备数量

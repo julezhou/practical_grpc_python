@@ -1,4 +1,4 @@
-from proto.generated import event_pb2, event_pb2_grpc, result_pb2, page_pb2
+from proto.generated import event_pb2, event_pb2_grpc
 
 
 class EventService(event_pb2_grpc.EventServiceServicer):
@@ -16,11 +16,9 @@ class EventService(event_pb2_grpc.EventServiceServicer):
         """
         print("收到订阅事件请求！")
         return event_pb2.BluetoothEvent(
-            info=result_pb2.ResultInfo(
-                success=True,
-                message="Success",
-                request_id="0",
-            ),
+            success=True,
+            message="Success",
+            request_id="0",
             event_type=event_pb2.DEVICE_DISCOVERED,
             address="00:11:22:33:44:55",
             name="Device Name",

@@ -5,8 +5,9 @@ import grpc  # gRPC 核心库
 
 import main.config.app_info as app_info
 
-from proto.generated import agent_pb2_grpc  # protoc 生成的服务注册代码
+from proto.generated import agent_pb2_grpc, device_pb2_grpc  # protoc 生成的服务注册代码
 from .agent_server import AgentServer  # 蓝牙代理服务实现（注意带上包名 main.）
+from .ble.ble_device import DeviceService
 
 
 class GrpcServer:
@@ -34,6 +35,10 @@ class GrpcServer:
         # 注册服务实现：把 AgentServer 挂到服务器上（注意传 self.server）
         agent_pb2_grpc.add_AgentServiceServicer_to_server(
             AgentServer(),
+            self.server
+        )
+        device_pb2_grpc.add_DeviceServiceServicer_to_server(
+            DeviceService(),
             self.server
         )
         # 绑定监听地址

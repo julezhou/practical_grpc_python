@@ -4,8 +4,6 @@ package agent;
 option java_package = "com.jule.proto.agent";
 option java_multiple_files = true;
 import "google/protobuf/empty.proto";
-import "page.proto";
-import "result.proto";
 
 service DeviceService {
   // 开始扫描设备
@@ -23,9 +21,14 @@ message IntegerBo {
   int32 timeout = 1;
 }
 message DevicePage {
-  PageInfo info = 1;
+  // 是否成功
+  bool success = 1;
+  // 响应信息
+  string message = 2;
+  // 设备数量
+  int32 count = 3;
   // 设备列表
-  repeated BluetoothApiDeviceDto devices = 2;
+  repeated BluetoothApiDeviceDto devices = 4;
 }
 
 message BluetoothApiDeviceDto {
@@ -42,17 +45,20 @@ message BluetoothApiDeviceDto {
 }
 
 message BluetoothApiDeviceVo {
-  ResultInfo info = 1;
+  // 是否成功
+  bool success = 1;
+  // 响应信息
+  string message = 2;
   // 设备地址
-  string address = 2;
+  string address = 3;
   // 设备名称
-  string name = 3;
+  string name = 4;
   // 信号强度
-  int32 rssi = 4;
+  int32 rssi = 5;
   // 服务UUID列表
-  repeated string service_uuids = 5;
+  repeated string service_uuids = 6;
   // 是否可连接
-  bool connectable = 6;
+  bool connectable = 7;
 }
 
 message ConnectBo {
@@ -68,13 +74,16 @@ message DisconnectBo {
 }
 
 message BluetoothApiConnectVo {
-  ResultInfo info = 1;
+  // 是否成功
+  bool success = 1;
+  // 响应信息
+  string message = 2;
   // 设备地址
-  string address = 2;
+  string address = 3;
   // 是否已连接
-  bool connected = 3;
+  bool connected = 4;
   // 是否已连接
-  bool already_connected = 4;
+  bool already_connected = 5;
 }
 
 message WriteCharacteristicBo {
@@ -89,17 +98,20 @@ message WriteCharacteristicBo {
 }
 
 message BluetoothApiWriteVo {
-  ResultInfo info = 1;
+  // 是否成功
+  bool success = 1;
+  // 响应信息
+  string message = 2;
   // 设备地址
-  string address = 2;
+  string address = 3;
   // 特征UUID
-  string characteristic_uuid = 3;
+  string characteristic_uuid = 4;
   // 数据长度
-  int32 length = 4;
+  int32 length = 5;
   // 数据，以十六进制字符串表示
-  string data_hex = 5;
+  string data_hex = 6;
   // 是否等待响应
-  bool response = 6;
+  bool response = 7;
 }
 
 message SubscribeBo {
@@ -110,13 +122,16 @@ message SubscribeBo {
 }
 
 message BluetoothApiSubscribeVo {
-  ResultInfo info = 1;
+  // 是否成功
+  bool success = 1;
+  // 响应信息
+  string message = 2;
   // 设备地址
-  string address = 2;
+  string address = 3;
   // 特征UUID
-  string characteristic_uuid = 3;
+  string characteristic_uuid = 4;
   // 是否订阅
-  bool subscribed = 4;
+  bool subscribed = 5;
   // 是否已订阅
-  bool already_subscribed = 5;
+  bool already_subscribed = 6;
 }

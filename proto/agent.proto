@@ -4,7 +4,6 @@ package agent;
 option java_package = "com.jule.proto.agent";
 option java_multiple_files = true;
 import "google/protobuf/empty.proto";
-import "result.proto";
 
 service AgentService {
   // 客户端-获取健康信息
@@ -14,15 +13,18 @@ service AgentService {
 }
 
 message BluetoothAgentHealthVo {
-  ResultInfo info = 1;
+  // 是否成功
+  bool success = 1;
+  // 响应信息
+  string message = 2;
   // 状态
-  string status = 2;
+  string status = 3;
   // 名称
-  string name = 3;
+  string name = 4;
   // 版本
-  string version = 4;
+  string version = 5;
   // 蓝牙状态
-  BluetoothAgentStatusDto ble = 5;
+  BluetoothAgentStatusDto ble = 6;
 }
 
 message BluetoothAgentStatusDto {
@@ -39,15 +41,18 @@ message BluetoothAgentStatusDto {
 }
 
 message BluetoothAgentStatusVo {
-  ResultInfo info = 1;
+  // 是否成功
+  bool success = 1;
+  // 响应信息
+  string message = 2;
   // 是否已关闭
-  bool closed = 2;
+  bool closed = 3;
   // 是否正在扫描
-  bool scanning = 3;
+  bool scanning = 4;
   // 发现的设备数量
-  int32 discovered_count = 4;
+  int32 discovered_count = 5;
   // 连接的设备数量
-  int32 connected_count = 5;
+  int32 connected_count = 6;
   // 连接的设备列表
-  repeated string connected_devices = 6;
+  repeated string connected_devices = 7;
 }

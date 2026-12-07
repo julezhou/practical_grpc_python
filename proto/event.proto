@@ -3,7 +3,6 @@ syntax = "proto3";
 package agent;
 option java_package = "com.jule.proto.agent";
 option java_multiple_files = true;
-import "result.proto";
 
 service EventService {
   rpc SubscribeEvents(EventSubscribeRequest) returns (stream BluetoothEvent);
@@ -40,23 +39,26 @@ enum EventType {
 }
 
 message BluetoothEvent {
-  ResultInfo info = 1;
+  // 是否成功
+  bool success = 1;
+  // 响应信息
+  string message = 2;
   // 例如：设备已发现，扫描已开始，扫描已完成，
   // 设备已连接，设备已断开，数据已写入，通知，
   // 重新连接尝试，重新连接成功，重新连接耗尽。
-  EventType event_type = 2;
+  EventType event_type = 3;
   // 设备地址
-  string address = 3;
+  string address = 4;
   // 设备名称
-  string name = 4;
+  string name = 5;
   // 事件消息
-  string message = 5;
+  string event_message = 6;
   // Unix时间戳（秒）
-  int64 timestamp = 6;
+  int64 timestamp = 7;
   // 当适用时，以十六进制编码的字节数据
-  string data_hex = 7;
+  string data_hex = 8;
   // 特征UUID
-  string characteristic_uuid = 8;
+  string characteristic_uuid = 9;
   // RSSI值
-  int32 rssi = 9;
+  int32 rssi = 10;
 }

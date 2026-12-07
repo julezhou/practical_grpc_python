@@ -1,4 +1,4 @@
-from proto.generated import device_pb2, device_pb2_grpc, result_pb2, page_pb2
+from proto.generated import device_pb2, device_pb2_grpc
 
 
 class DeviceService(device_pb2_grpc.DeviceServiceServicer):
@@ -15,11 +15,10 @@ class DeviceService(device_pb2_grpc.DeviceServiceServicer):
         :return:
         """
         print("收到开始扫描设备请求！")
-        return device_pb2.BluetoothApiConnectVo(
-            info=page_pb2.PageInfo(
-                success=True,
-                count=0,
-            ),
+        return device_pb2.DevicePage(
+            success=True,
+            message="Success",
+            count=0,
             devices=[],
         )
 
@@ -32,11 +31,9 @@ class DeviceService(device_pb2_grpc.DeviceServiceServicer):
         """
         print("收到连接设备请求！")
         return device_pb2.BluetoothApiConnectVo(
-            info=result_pb2.ResultInfo(
-                success=True,
-                message="Success",
-                request_id="0",
-            ),
+            success=True,
+            message="Success",
+            request_id="0",
             already_connected=False,
         )
 
@@ -49,11 +46,9 @@ class DeviceService(device_pb2_grpc.DeviceServiceServicer):
         """
         print("收到断开设备请求！")
         return device_pb2.BluetoothApiConnectVo(
-            info=result_pb2.ResultInfo(
-                success=True,
-                message="Success",
-                request_id="0",
-            ),
+            success=True,
+            message="Success",
+            request_id="0",
             already_connected=False,
         )
 
@@ -66,11 +61,9 @@ class DeviceService(device_pb2_grpc.DeviceServiceServicer):
         """
         print("收到写入特征值请求！")
         return device_pb2.BluetoothApiWriteVo(
-            info=result_pb2.ResultInfo(
-                success=True,
-                message="Success",
-                request_id="0",
-            ),
+            success=True,
+            message="Success",
+            request_id="0",
             address="00:11:22:33:44:55",
             characteristic_uuid="00001101-0000-1000-8000-00805f9b34fb",
             length=0,
@@ -87,11 +80,9 @@ class DeviceService(device_pb2_grpc.DeviceServiceServicer):
         """
         print("收到订阅特征值请求！")
         return device_pb2.BluetoothApiSubscribeVo(
-            info=result_pb2.ResultInfo(
-                success=True,
-                message="Success",
-                request_id="0",
-            ),
+            success=True,
+            message="Success",
+            request_id="0",
             address="00:11:22:33:44:55",
             characteristic_uuid="00001101-0000-1000-8000-00805f9b34fb",
             subscribed=False,
@@ -107,11 +98,9 @@ class DeviceService(device_pb2_grpc.DeviceServiceServicer):
         """
         print("收到取消订阅特征值请求！")
         return device_pb2.BluetoothApiSubscribeVo(
-            info=result_pb2.ResultInfo(
-                success=True,
-                message="Success",
-                request_id="0",
-            ),
+            success=True,
+            message="Success",
+            request_id="0",
             address="00:11:22:33:44:55",
             characteristic_uuid="00001101-0000-1000-8000-00805f9b34fb",
             subscribed=False,
