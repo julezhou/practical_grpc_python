@@ -1,2 +1,17 @@
 .idea
 logs/
+.venv
+
+__pycache__
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+.tox
+.pytest_cache
+.pytest_cache*/
+.hypothesis
+.hypothesis/*
+.idea
+.DS_Store
