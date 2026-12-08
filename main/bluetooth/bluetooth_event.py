@@ -86,8 +86,8 @@ class BluetoothEventManager:
 """
 
 
-class BluetoothEvent(Enum):
-    """蓝牙事件"""
+class BluetoothEventType(Enum):
+    """蓝牙事件类型常量（事件数据用上面的 BluetoothEvent 数据类，二者不再同名覆盖）"""
     DEVICE_CONNECTED = "device_connected"  # 设备连接成功
     DEVICE_DISCONNECTED = "device_disconnected"  # 设备断开
     RECONNECT_STARTED = "reconnect_started"  # 开始重连

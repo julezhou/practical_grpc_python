@@ -15,10 +15,9 @@ class AgentServer(agent_pb2_grpc.AgentServiceServicer):
         print("收到Agent健康状态检查！")
         # 构造健康信息响应对象
         return agent_pb2.BluetoothAgentHealthVo(
-            # info：通用操作结果（ResultInfo 的字段名是 success，不是 code）
+            # 消息字段：成功标志 + 响应信息（当前 proto 为平铺字段，无 request_id）
             success=True,
             message="success",
-            request_id="1234567890",
             status="Health",  # 服务状态描述
             name=app_info.info.agent_name,  # 应用名称（来自配置文件）
             version=app_info.info.agent_version,  # 应用版本（来自配置文件）
@@ -37,10 +36,9 @@ class AgentServer(agent_pb2_grpc.AgentServiceServicer):
         print("收到Agent状态检查！")
         # 构造状态信息响应对象
         return agent_pb2.BluetoothAgentStatusVo(
-            # info：通用操作结果（ResultInfo 的字段名是 success，不是 code）
+            # 消息字段：成功标志 + 响应信息（当前 proto 为平铺字段，无 request_id）
             success=True,
             message="success",
-            request_id="1234567890",
             closed=False,  # 服务未关闭
             scanning=app_info.info.bluetooth_scanning,  # 未在扫描
             discovered_count=app_info.info.bluetooth_device_count,  # 已发现的设备数量

@@ -2,16 +2,22 @@
 import os
 from pathlib import Path
 
-from typing_extensions import runtime
-
 import main.config.pro_info as pro_info
 
 pro_info.info.project_root = Path(__file__).resolve().parent
 pro_info.info.run_env = os.getenv("APP_ENV", "dev")
 
 import main.config.app_info as app_info
-import main.bluetooth.bluetooth_runtime as BluetoothRuntime
+from main.bluetooth.bluetooth_runtime import BluetoothRuntime  # 蓝牙运行时类：在独立线程中运行 asyncio 事件循环
+from main.bluetooth.bluetooth_manager import BluetoothManager
 from main.grpc_server import GrpcServer
+
+
+async def _register_event():
+    """注册蓝牙事件监听：在蓝牙事件循环中执行的协程（submit 只接受协程）"""
+    # TODO 在此注册业务需要的事件监听器，事件订阅接口为：
+    #   manager.events.subscribe(回调函数)   # manager 即 BluetoothManager 实例
+    return None
 
 
 def bluetooth_server():
