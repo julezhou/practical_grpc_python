@@ -59,23 +59,32 @@ class AppState:
     _lock: Lock = field(default_factory=Lock, repr=False, compare=False)
 
     # ---------- 线程安全的便捷方法 ----------
-    def incr_bluetooth_scanning(self, status: bool) -> int:
+    def incr_bluetooth_scanning(self, status: bool) -> bool:
+        """设置蓝牙扫描状态（方法名沿用 incr，语义为赋值）"""
         with self._lock:
             self.bluetooth_scanning = status
             return self.bluetooth_scanning
-    def incr_bluetooth_connected_device_count(self) -> int:
-        with self._lock:
-            self.bluetooth_connected_device_count += 1
-            return self.bluetooth_connected_device_count
 
-    def decr_bluetooth_connected_device_count(self) -> int:
+    def add_bluetooth_device_list(self, device: str) -> None:
+        """登记扫描发现的设备（去重），并同步设备数量"""
         with self._lock:
-            self.decr_bluetooth_connected_device_count -= 1
-            return self.decr_bluetooth_connected_device_count
+            if device not in self.bluetooth_device_list:
+                self.bluetooth_device_list.append(device)
+            self.bluetooth_device_count = len(self.bluetooth_device_list)
 
     def add_bluetooth_connected_device_list(self, device: str) -> None:
+        """登记已连接设备（去重），并同步已连接数量"""
         with self._lock:
-            self.bluetooth_connected_device_list.append(device)
+            if device not in self.bluetooth_connected_device_list:
+                self.bluetooth_connected_device_list.append(device)
+            self.bluetooth_connected_device_count = len(self.bluetooth_connected_device_list)
+
+    def remove_bluetooth_connected_device_list(self, device: str) -> None:
+        """移除已连接设备，并同步已连接数量"""
+        with self._lock:
+            if device in self.bluetooth_connected_device_list:
+                self.bluetooth_connected_device_list.remove(device)
+            self.bluetooth_connected_device_count = len(self.bluetooth_connected_device_list)
 
 
 # 全局唯一实例

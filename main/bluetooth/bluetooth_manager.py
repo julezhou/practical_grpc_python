@@ -10,7 +10,7 @@ from bleak.backends.device import BLEDevice
 import main.config.app_info as app_info
 
 from .bluetooth_connection import BluetoothConnection
-from .bluetooth_event import BluetoothEventManager
+from .bluetooth_event import BluetoothEvent, BluetoothEventManager
 from .bluetooth_exception import (
     BluetoothDeviceNotFoundException,
     BluetoothConnectionLimitException
@@ -59,23 +59,61 @@ class BluetoothManager:
 
             logger.info("开始扫描 BLE 设备")
 
+            # 发布“扫描开始”事件（业务层据此置扫描中标记）
+            await self.events.publish(
+                BluetoothEvent(
+                    event="scan_started",
+                    address="",
+                    message=f"开始扫描 BLE 设备，超时 {timeout} 秒"
+                )
+            )
+
+            # return_adv=True：同时返回广播数据（信号强度、服务UUID、是否可连接）
             found_devices = await BleakScanner.discover(
-                timeout=timeout
+                timeout=timeout,
+                return_adv=True
             )
 
             result = []
 
-            for device in found_devices:
-                self.devices[device.address] = device
+            # found_devices 结构：{地址: (BLEDevice, AdvertisementData)}
+            for address, (device, adv) in found_devices.items():
 
-                result.append({
-                    "name": device.name,
-                    "address": device.address
-                })
+                self.devices[address] = device
+
+                item = {
+                    "address": address,
+                    "name": device.name or adv.local_name or "",
+                    "rssi": adv.rssi,
+                    "service_uuids": list(adv.service_uuids or []),
+                    "connectable": getattr(adv, "connectable", True),
+                }
+
+                result.append(item)
+
+                # 发布“发现设备”事件（业务层据此登记设备列表）
+                await self.events.publish(
+                    BluetoothEvent(
+                        event="device_discovered",
+                        address=address,
+                        data=item,
+                        message=item["name"] or "未命名设备"
+                    )
+                )
 
             logger.info(
                 "扫描结束，发现 %s 个设备",
                 len(result)
+            )
+
+            # 发布“扫描完成”事件（业务层据此清除扫描中标记）
+            await self.events.publish(
+                BluetoothEvent(
+                    event="scan_completed",
+                    address="",
+                    data={"count": len(result)},
+                    message=f"扫描完成，共发现 {len(result)} 个设备"
+                )
             )
 
             return result

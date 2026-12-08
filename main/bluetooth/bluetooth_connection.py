@@ -128,7 +128,7 @@ class BluetoothConnection:
                     disconnected_callback=lambda c: self._on_disconnect(
                         c, generation
                     ),
-                    timeout=self.manager.config.CONNECT_TIMEOUT
+                    timeout=self.manager.config.bluetooth_connect_timeout
                 )
 
                 self.client = client
