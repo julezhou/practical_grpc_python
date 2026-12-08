@@ -8,11 +8,15 @@ import "google/protobuf/empty.proto";
 service DeviceService {
   // 开始扫描设备
   rpc StartScan (IntegerBo) returns (DevicePage);
-  // 获取扫描结果
+  // 连接设备
   rpc ConnectDevice (ConnectBo) returns (BluetoothApiConnectVo);
+  // 断开设备
   rpc DisconnectDevice (DisconnectBo) returns (BluetoothApiConnectVo);
+  // 写特征值
   rpc WriteCharacteristic (WriteCharacteristicBo) returns (BluetoothApiWriteVo);
+  // 订阅特征值
   rpc SubscribeCharacteristic (SubscribeBo) returns (BluetoothApiSubscribeVo);
+  // 取消订阅特征值
   rpc UnsubscribeCharacteristic (SubscribeBo) returns (BluetoothApiSubscribeVo);
 }
 

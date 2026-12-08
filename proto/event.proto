@@ -5,6 +5,7 @@ option java_package = "com.jule.proto.agent";
 option java_multiple_files = true;
 
 service EventService {
+  // 订阅事件
   rpc SubscribeEvents(EventSubscribeRequest) returns (stream BluetoothEvent);
 }
 
