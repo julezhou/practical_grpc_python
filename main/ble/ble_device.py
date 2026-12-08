@@ -1,8 +1,12 @@
 # 设备服务：把 device.proto 定义的 6 个设备 RPC 接口接入蓝牙运行时
+import logging
+
 from proto.generated import device_pb2, device_pb2_grpc
 
 from main.bluetooth.bluetooth_event import BluetoothEvent
 from main.bluetooth.bluetooth_exception import BluetoothException
+
+logger = logging.getLogger(__name__)
 
 
 class DeviceService(device_pb2_grpc.DeviceServiceServicer):
@@ -26,7 +30,7 @@ class DeviceService(device_pb2_grpc.DeviceServiceServicer):
 
     def StartScan(self, request, context):
         """开始扫描设备：扫描指定时长并返回发现的设备列表"""
-        print("收到开始扫描设备请求！")
+        logger.info("收到开始扫描设备请求")
         # 请求未指定超时时间时使用配置中的默认值
         timeout = request.timeout or self.manager.config.bluetooth_scan_timeout
         try:
@@ -66,7 +70,7 @@ class DeviceService(device_pb2_grpc.DeviceServiceServicer):
 
     def ConnectDevice(self, request, context):
         """连接设备：连接前先判断是否已连接，返回连接结果"""
-        print("收到连接设备请求！")
+        logger.info("收到连接设备请求")
         address = request.address
         try:
             # already_connected：调用前设备是否已经处于连接状态
@@ -97,7 +101,7 @@ class DeviceService(device_pb2_grpc.DeviceServiceServicer):
 
     def DisconnectDevice(self, request, context):
         """断开设备：主动断开指定设备的连接（会取消自动重连）"""
-        print("收到断开设备请求！")
+        logger.info("收到断开设备请求")
         address = request.address
         try:
             # already_connected：断开前是否处于连接状态
@@ -128,7 +132,7 @@ class DeviceService(device_pb2_grpc.DeviceServiceServicer):
 
     def WriteCharacteristic(self, request, context):
         """写入特征值：把十六进制数据写入设备的指定特征"""
-        print("收到写入特征值请求！")
+        logger.info("收到写入特征值请求")
         address = request.address
         uuid = request.characteristic_uuid
         # 十六进制字符串 → 字节
@@ -175,7 +179,7 @@ class DeviceService(device_pb2_grpc.DeviceServiceServicer):
 
     def SubscribeCharacteristic(self, request, context):
         """订阅特征值通知：设备上报数据时会转化为 notification 事件推送"""
-        print("收到订阅特征值请求！")
+        logger.info("收到订阅特征值请求")
         address = request.address
         uuid = request.characteristic_uuid
         try:
@@ -220,7 +224,7 @@ class DeviceService(device_pb2_grpc.DeviceServiceServicer):
 
     def UnsubscribeCharacteristic(self, request, context):
         """取消订阅特征值通知"""
-        print("收到取消订阅特征值请求！")
+        logger.info("收到取消订阅特征值请求")
         address = request.address
         uuid = request.characteristic_uuid
         try:

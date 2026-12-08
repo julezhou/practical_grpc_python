@@ -1,4 +1,5 @@
 # gRPC 服务端：负责创建服务器、注册服务实现、绑定端口并启动/停止服务
+import logging
 from concurrent import futures  # 线程池：gRPC 用它并发处理客户端请求
 
 import grpc  # gRPC 核心库
@@ -9,6 +10,8 @@ from proto.generated import agent_pb2_grpc, device_pb2_grpc, event_pb2_grpc  # p
 from .agent_server import AgentServer  # 蓝牙代理服务实现（健康/状态查询）
 from .ble.ble_device import DeviceService  # 设备服务实现（扫描/连接/读写/订阅）
 from .ble.ble_event import EventService  # 事件服务实现（事件流推送）
+
+logger = logging.getLogger(__name__)
 
 
 class GrpcServer:
@@ -32,8 +35,8 @@ class GrpcServer:
 
     def start(self):
         """启动 gRPC 服务端：创建服务器、注册服务、绑定端口"""
-        print(f"正在启动 gRPC 服务器 {self.host}:{self.port}")
-        print(f"最大线程数: {self.max_workers}")
+        logger.info("正在启动 gRPC 服务器 %s:%s", self.host, self.port)
+        logger.info("最大线程数: %s", self.max_workers)
         # 创建 gRPC 服务器（用线程池处理客户端请求）
         self.server = grpc.server(
             futures.ThreadPoolExecutor(max_workers=self.max_workers)
@@ -63,17 +66,17 @@ class GrpcServer:
             raise RuntimeError(f"gRPC 端口绑定失败: {address}")
 
         self.server.start()
-        print(f"gRPC 服务启动成功：{address}")
+        logger.info("gRPC 服务启动成功：%s", address)
 
     def stop(self, grace=5):
         """停止 gRPC 服务端（grace 为优雅关闭的宽限秒数，等待未完成的请求处理完）"""
-        print("停止 gRPC 服务器...")
+        logger.info("停止 gRPC 服务器...")
         # 服务器未启动成功时直接跳过，避免二次报错
         if self.server is not None:
             self.server.stop(grace)
-        print("gRPC 服务器已停止.")
+        logger.info("gRPC 服务器已停止.")
 
     def wait(self):
         """阻塞等待 gRPC 服务端终止（让服务保持常驻运行）"""
-        print("等待 gRPC 服务器终止...")
+        logger.info("等待 gRPC 服务器终止...")
         self.server.wait_for_termination()

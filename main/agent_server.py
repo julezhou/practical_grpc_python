@@ -1,7 +1,11 @@
 # 蓝牙代理服务：实现 agent.proto 中 AgentService 定义的 RPC 接口
+import logging
+
 from proto.generated import agent_pb2, agent_pb2_grpc
 
 import main.config.app_info as app_info
+
+logger = logging.getLogger(__name__)
 
 
 class AgentServer(agent_pb2_grpc.AgentServiceServicer):
@@ -12,7 +16,7 @@ class AgentServer(agent_pb2_grpc.AgentServiceServicer):
 
     def GetHealth(self, request, context):
         """获取蓝牙代理健康状态：返回服务名、版本号和蓝牙运行状态"""
-        print("收到Agent健康状态检查！")
+        logger.info("收到 Agent 健康状态检查请求")
         # 构造健康信息响应对象
         return agent_pb2.BluetoothAgentHealthVo(
             # 消息字段：成功标志 + 响应信息（当前 proto 为平铺字段，无 request_id）
@@ -33,7 +37,7 @@ class AgentServer(agent_pb2_grpc.AgentServiceServicer):
 
     def GetStatus(self, request, context):
         """获取蓝牙代理服务状态：返回蓝牙开关、扫描和连接信息"""
-        print("收到Agent状态检查！")
+        logger.info("收到 Agent 状态检查请求")
         # 构造状态信息响应对象
         return agent_pb2.BluetoothAgentStatusVo(
             # 消息字段：成功标志 + 响应信息（当前 proto 为平铺字段，无 request_id）

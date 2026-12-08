@@ -1,5 +1,6 @@
 # 用于存放该程序中所有的全局变量
 import os
+import logging
 
 from dataclasses import dataclass, field
 from threading import Lock
@@ -51,6 +52,12 @@ class AppState:
     bluetooth_device_list: list[str] = field(default_factory=list)
     # 已连接的蓝牙设备信息列表
     bluetooth_connected_device_list: list[str] = field(default_factory=list)
+
+    # ---------- 日志配置 基本信息 ----------
+    log_level: int = config.get("log.level", logging.INFO)
+    log_file: str = config.get("log.file", "logs/app.log")
+    log_max_bytes: int = config.get("log.max_bytes", 10 * 1024 * 1024)
+    log_backup_count: int = config.get("log.backup_count", 5)
 
     # ---------- 动态扩展容器 ----------
     extra: dict[str, Any] = field(default_factory=dict)

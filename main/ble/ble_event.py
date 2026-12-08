@@ -1,9 +1,12 @@
 # 事件服务：把蓝牙运行时事件以服务端流的形式推送给 gRPC 客户端
+import logging
 import queue
 
 from datetime import datetime
 
 from proto.generated import event_pb2, event_pb2_grpc
+
+logger = logging.getLogger(__name__)
 
 
 # 内部事件名（bluetooth_event.BluetoothEvent.event 字段）→ proto 事件类型对照表
@@ -43,7 +46,7 @@ class EventService(event_pb2_grpc.EventServiceServicer):
         :return: 逐条产出蓝牙事件的生成器（gRPC 框架会自动转为流式响应）
         """
         client_id = request.client_id or "unknown"
-        print(f"收到订阅事件请求！client_id={client_id}")
+        logger.info("收到订阅事件请求，client_id=%s", client_id)
 
         # 每个订阅者使用独立队列，慢客户端不会阻塞其他订阅者
         event_queue = queue.Queue()
@@ -66,7 +69,7 @@ class EventService(event_pb2_grpc.EventServiceServicer):
         finally:
             # 客户端断开（无论正常与否）都要取消订阅，避免回调泄漏
             self.manager.events.unsubscribe(on_event)
-            print(f"事件订阅已结束：client_id={client_id}")
+            logger.info("事件订阅已结束，client_id=%s", client_id)
 
     def _to_proto(self, event) -> event_pb2.BluetoothEvent:
         """

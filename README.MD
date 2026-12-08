@@ -90,8 +90,25 @@ APP_ENV=dev .venv/Scripts/python main.py
 | `bluetooth.reconnect.interval` | 5 | 初始重连间隔（秒） |
 | `bluetooth.reconnect.interval_max` | 60 | 最大重连间隔（秒） |
 | `bluetooth.reconnect.attempt_max` | 10 | 最大重连次数 |
+| `logging.level` | INFO | 日志级别 |
+| `logging.file` | logs/app.log | 日志文件路径（相对路径基于项目根目录） |
+| `logging.max_bytes` | 10485760 | 单个日志文件最大字节数 |
+| `logging.backup_count` | 5 | 轮转日志文件保留数量 |
 
 `config.yaml` 中的 `server.port` 当前未被服务代码使用，实际 gRPC 端口由 `grpc.port` 决定。
+
+## 日志
+
+日志在 `main.py` 启动时由 `main/config/logging_config.py` 统一初始化，读取 `config.yaml` 的 `logging` 段：
+
+- 同时输出到控制台和 `logs/app.log`（相对路径基于项目根目录）。
+- 控制台保留 ANSI 颜色码（例如启动横幅中的环境/调试状态着色），文件日志会自动去除颜色码。
+- 文件按大小轮转：`logging.max_bytes` 控制单文件大小，`logging.backup_count` 控制保留份数。
+- 级别由 `logging.level` 控制，低于该级别的日志不会输出。
+- 文件日志初始化失败时服务仍会启动，仅保留控制台日志。
+- `logs/` 已加入 `.gitignore`，不会提交到版本库。
+
+此前项目只在各模块中调用 `logging.getLogger(__name__)`，没有初始化根日志器：根日志器默认没有 handler，且默认级别为 WARNING，因此 `logger.info()` 不会输出，也不会生成日志文件。现在启动流程会自动完成初始化。
 
 ## gRPC 接口
 
@@ -207,6 +224,7 @@ practical_grpc_python/
 │       ├── __init__.py
 │       ├── app_config.py
 │       ├── app_info.py
+│       ├── logging_config.py
 │       └── pro_info.py
 ├── proto/
 │   ├── __init__.py
@@ -237,7 +255,7 @@ practical_grpc_python/
 
 ```text
 main.py
-  ├─ 初始化 pro_info / app_info（项目根目录、运行环境、配置）
+  ├─ 初始化 pro_info / 日志 / app_info（项目根目录、运行环境、配置）
   ├─ 启动 BluetoothRuntime
   │    └─ 独立线程 + asyncio 事件循环 + BluetoothManager（bleak）
   ├─ 注册事件监听，把扫描/连接事件同步到全局状态
