@@ -72,8 +72,14 @@ class AppState:
             self.bluetooth_scanning = status
             return self.bluetooth_scanning
 
+    def reset_bluetooth_device_list(self) -> None:
+        """清空上一次扫描发现的设备（每次扫描开始时调用）"""
+        with self._lock:
+            self.bluetooth_device_list.clear()
+            self.bluetooth_device_count = 0
+
     def add_bluetooth_device_list(self, device: str) -> None:
-        """登记扫描发现的设备（去重），并同步设备数量"""
+        """登记本次扫描发现的设备（地址去重），并同步设备数量"""
         with self._lock:
             if device not in self.bluetooth_device_list:
                 self.bluetooth_device_list.append(device)

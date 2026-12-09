@@ -27,7 +27,8 @@ def _on_bluetooth_event(event):
     供 AgentServer 的 GetHealth / GetStatus 接口返回实时数据
     """
     if event.event == "scan_started":
-        # 扫描开始：置扫描中标记
+        # 扫描开始：清空上一次扫描的设备列表，数量按本次扫描重新统计
+        app_info.info.reset_bluetooth_device_list()
         app_info.info.incr_bluetooth_scanning(True)
     elif event.event == "scan_completed":
         # 扫描结束：清除扫描中标记
