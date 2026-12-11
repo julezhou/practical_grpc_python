@@ -8,12 +8,11 @@ app:
   name: Bluetooth Agent       # 应用名称（GetHealth / GetStatus 接口返回）
   version: 1.0.0              # 应用版本
   debug: true
-
-# gRPC 配置
-grpc:
-  host: 127.0.0.1  # gRPC 监听地址（0.0.0.0 = 监听所有网卡）
-  port: 50051   # gRPC 监听端口
-  max_workers: 10 # 处理请求的最大线程数
+  mqtt:
+    host: "mqtt.eclipse.org"
+    port: 1883
+    username: "agent_service"
+    password: "admin"
 
 # 蓝牙配置
 bluetooth:

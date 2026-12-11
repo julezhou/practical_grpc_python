@@ -19,13 +19,15 @@ class AppState:
     # agent 调试状态
     agent_debug: bool = config.get("app.debug", False)
 
-    # ---------- grpc 服务基本信息 ----------
-    # gRPC 服务地址
-    grpc_host: str = config.get("grpc.host", "0.0.0.0")
-    # gRPC 服务端口
-    grpc_port: int = config.get("grpc.port", 50051)
-    # gRPC 服务线程池大小
-    grpc_max_workers: int = config.get("grpc.max_workers", 10)
+    # ----------  MQTT 基本信息   ----------
+    # MQTT 主机地址
+    mqtt_host: str = config.get("mqtt.host", "localhost")
+    # MQTT 端口号
+    mqtt_port: int = config.get("mqtt.port", 1883)
+    # MQTT 用户名
+    mqtt_username: str = config.get("mqtt.username", "agent_service")
+    # MQTT 密码
+    mqtt_password: str = config.get("mqtt.password", "admin")
 
     # ---------- 蓝牙连接 基本信息 ----------
     # 蓝牙扫描状态

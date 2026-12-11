@@ -17,7 +17,6 @@ setup_logging()
 
 import main.config.app_info as app_info
 from main.bluetooth.bluetooth_runtime import BluetoothRuntime  # 蓝牙运行时类：在独立线程中运行 asyncio 事件循环
-from main.grpc_server import GrpcServer
 
 
 def _on_bluetooth_event(event):
@@ -66,29 +65,6 @@ def bluetooth_server() -> BluetoothRuntime:
     return runtime
 
 
-def grpc_server(runtime):
-    """启动 gRPC 服务器并阻塞等待，直到收到终止信号或出错"""
-    server = None
-    try:
-        # 创建服务端实例（把蓝牙运行时注入设备/事件服务）
-        server = GrpcServer(runtime)
-        # 启动服务：创建服务器、注册服务实现、绑定端口
-        server.start()
-        # 阻塞主线程，保持服务常驻运行（没有这行服务会立刻退出）
-        server.wait()
-    except Exception:
-        logger.exception("启动 gRPC 服务器时出错")
-    finally:
-        # 构造失败时 server 可能还是 None，先判空避免二次报错
-        if server is not None:
-            server.stop()
-        # 关闭蓝牙运行时：内部会断开全部设备并停止事件循环
-        try:
-            runtime.stop()
-        except Exception:
-            logger.exception("停止蓝牙运行时出错")
-
-
 def color_bool(value: bool, info: object) -> str:
     color = "\033[32m" if value else "\033[31m"  # 32 绿，31 红
     return f"{color}{info}\033[0m"
@@ -116,5 +92,3 @@ if __name__ == '__main__':
     runtime = bluetooth_server()
     logger.info("蓝牙运行时已启动")
 
-    # 2. 启动 gRPC 服务（Agent / Device / Event 三类服务已接入蓝牙运行时）
-    grpc_server(runtime)

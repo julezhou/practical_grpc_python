@@ -3,56 +3,595 @@ syntax = "proto3";
 package agent;
 option java_package = "com.jule.proto.agent";
 option java_multiple_files = true;
+option java_outer_classname = "AgentProtocol";
 import "google/protobuf/empty.proto";
 
-service AgentService {
-  // 客户端-获取健康信息
-  rpc GetHealth (google.protobuf.Empty) returns (BluetoothAgentHealthVo);
-  // 客户端-获取状态信息
-  rpc GetStatus (google.protobuf.Empty) returns (BluetoothAgentStatusVo);
+// 时间类型
+import "google/protobuf/timestamp.proto";
+
+// ============================================================
+// 1. 统一消息信封
+// ============================================================
+
+// Python Agent 和 Java 服务之间统一使用 AgentMessage。
+// 每条 MQTT 消息的 Payload 都是 AgentMessage 序列化后的二进制数据。
+message AgentMessage {
+  // 协议版本，例如 1.0
+  string protocol_version = 1;
+  // 消息唯一 ID，建议使用 UUID
+  string message_id = 2;
+  // 租户 ID
+  string tenant_id = 3;
+  // Agent 唯一 ID
+  string agent_id = 4;
+  // 当前 Agent 会话代数
+  // 每次成功建立新会话时由服务端分配新的代数
+  uint64 session_generation = 5;
+  // 消息发送时间
+  google.protobuf.Timestamp sent_at = 6;
+  // 关联消息 ID，例如命令 ACK 对应的 command_id
+  string correlation_id = 7;
+
+  // 消息正文：一次只能设置一种类型
+  oneof body {
+    // Agent 上线握手
+    AgentHello hello = 20;
+    // 服务端上线响应
+    AgentWelcome welcome = 21;
+    // Agent 心跳
+    AgentHeartbeat heartbeat = 22;
+    // 服务端心跳响应
+    AgentHeartbeatAck heartbeat_ack = 23;
+    // 服务端下发命令
+    AgentCommand command = 24;
+    // Agent 命令接收确认
+    CommandAck command_ack = 25;
+    // Agent 命令执行结果
+    CommandResult command_result = 26;
+    // 蓝牙设备事件
+    DeviceEvent device_event = 27;
+    // 蓝牙扫描生命周期事件
+    ScanEvent scan_event = 28;
+    // Agent 状态报告
+    AgentStatusReport status_report = 29;
+    // 服务端通知
+    ServerNotice notice = 30;
+  }
 }
 
-message BluetoothAgentHealthVo {
-  // 是否成功
-  bool success = 1;
-  // 响应信息
-  string message = 2;
-  // 状态
-  string status = 3;
-  // 名称
+// ============================================================
+// 2. Agent 上线、注册、握手
+// ============================================================
+
+message AgentHello {
+  // Agent 软件版本
+  string agent_version = 1;
+  // 操作系统
+  AgentPlatform platform = 2;
+  // 操作系统版本
+  string os_version = 3;
+  // CPU 架构
+  string architecture = 4;
+  // 主机名称
+  string hostname = 5;
+  // Python 版本
+  string python_version = 6;
+  // 支持的功能
+  repeated string capabilities = 7;
+  // 蓝牙适配器信息
+  repeated BluetoothAdapter adapters = 8;
+  // Agent 启动时间
+  google.protobuf.Timestamp started_at = 9;
+}
+
+message AgentWelcome {
+  // 是否允许 Agent 接入
+  bool accepted = 1;
+  // 服务端分配的会话代数
+  uint64 session_generation = 2;
+  // 服务端时间
+  google.protobuf.Timestamp server_time = 3;
+  // 心跳间隔，单位秒
+  uint32 heartbeat_interval_seconds = 4;
+  // 服务器说明
+  string message = 5;
+}
+
+enum AgentPlatform {
+  // 未指定的操作系统
+  AGENT_PLATFORM_UNSPECIFIED = 0;
+  // Windows 操作系统
+  AGENT_PLATFORM_WINDOWS = 1;
+  // Linux 操作系统
+  AGENT_PLATFORM_LINUX = 2;
+  // macOS 操作系统
+  AGENT_PLATFORM_MACOS = 3;
+  // Android 操作系统
+  AGENT_PLATFORM_ANDROID = 4;
+  // 其他操作系统
+  AGENT_PLATFORM_OTHER = 5;
+}
+
+// ============================================================
+// 3. Agent 心跳和状态
+// ============================================================
+
+message AgentHeartbeat {
+  // Agent 当前运行状态
+  AgentRunState state = 1;
+  // 当前正在运行的扫描任务数量
+  uint32 active_scan_count = 2;
+  // 当前连接的蓝牙设备数量
+  uint32 connected_device_count = 3;
+  // Agent 当前内存使用量，单位字节
+  uint64 memory_usage_bytes = 4;
+  // Agent 当前 CPU 使用率，0~100
+  float cpu_usage_percent = 5;
+}
+
+message AgentHeartbeatAck {
+  // 服务端时间
+  google.protobuf.Timestamp server_time = 1;
+  // 是否允许继续保持当前会话
+  bool session_valid = 2;
+  // 服务端通知
+  string message = 3;
+}
+
+enum AgentRunState {
+  // 未指定的运行状态
+  AGENT_RUN_STATE_UNSPECIFIED = 0;
+  // 启动中
+  AGENT_RUN_STATE_STARTING = 1;
+  // 运行中
+  AGENT_RUN_STATE_RUNNING = 2;
+  // 正忙
+  AGENT_RUN_STATE_BUSY = 3;
+  // 停止中
+  AGENT_RUN_STATE_STOPPING = 4;
+  // 错误
+  AGENT_RUN_STATE_ERROR = 5;
+}
+
+message AgentStatusReport {
+  // Agent 当前状态
+  AgentRunState state = 1;
+  // 当前扫描任务
+  repeated string active_scan_ids = 2;
+  // 已连接设备
+  repeated ConnectedDevice connected_devices = 3;
+  // 蓝牙适配器
+  repeated BluetoothAdapter adapters = 4;
+  // Agent 启动时间
+  google.protobuf.Timestamp started_at = 5;
+  // 状态报告时间
+  google.protobuf.Timestamp reported_at = 6;
+}
+
+// ============================================================
+// 4. 蓝牙适配器
+// ============================================================
+
+message BluetoothAdapter {
+  // 适配器标识
+  string adapter_id = 1;
+  // 适配器名称
+  string name = 2;
+  // 是否可用
+  bool available = 3;
+  // 是否已开启
+  bool powered = 4;
+  // 适配器地址
+  string address = 5;
+}
+
+// ============================================================
+// 5. 蓝牙设备基础信息
+// ============================================================
+
+message BluetoothDevice {
+  // Agent 范围内的设备标识
+  // 不建议直接将 BLE MAC 地址作为全局永久 ID
+  string device_id = 1;
+  // BLE 地址
+  string address = 2;
+  // 地址类型
+  DeviceAddressType address_type = 3;
+  // 设备名称
   string name = 4;
-  // 版本
-  string version = 5;
-  // 蓝牙状态
-  BluetoothAgentStatusDto ble = 6;
+  // 信号强度，单位 dBm
+  sint32 rssi = 5;
+  // 广播 TX Power
+  optional sint32 tx_power = 6;
+  // 广播中的 Service UUID
+  repeated string service_uuids = 7;
+  // 厂商数据，Key 为 Bluetooth Company ID
+  map<uint32, bytes> manufacturer_data = 8;
+  // Service Data，Key 为 Service UUID
+  map<string, bytes> service_data = 9;
+  // 首次发现时间
+  google.protobuf.Timestamp first_seen_at = 10;
+  // 最近发现时间
+  google.protobuf.Timestamp last_seen_at = 11;
+  // 当前设备是否正在连接
+  bool connecting = 12;
+  // 当前设备是否已经连接
+  bool connected = 13;
 }
 
-message BluetoothAgentStatusDto {
-  // 是否已关闭
-  bool closed = 1;
-  // 是否正在扫描
-  bool scanning = 2;
-  // 发现的设备数量
-  int32 discovered_count = 3;
-  // 连接的设备数量
-  int32 connected_count = 4;
-  // 连接的设备列表
-  repeated string connected_devices = 5;
+enum DeviceAddressType {
+  // 未指定的地址类型
+  DEVICE_ADDRESS_TYPE_UNSPECIFIED = 0;
+  // 公有地址类型
+  DEVICE_ADDRESS_TYPE_PUBLIC = 1;
+  // 随机地址类型
+  DEVICE_ADDRESS_TYPE_RANDOM = 2;
+  // 未知地址类型
+  DEVICE_ADDRESS_TYPE_UNKNOWN = 3;
 }
 
-message BluetoothAgentStatusVo {
-  // 是否成功
-  bool success = 1;
-  // 响应信息
+// ============================================================
+// 6. 蓝牙扫描命令
+// ============================================================
+
+// 开始扫描
+message StartScanCommand {
+  // 扫描任务 ID
+  string scan_id = 1;
+  // 扫描持续时间，单位秒
+  // 0 表示由 Agent 使用默认策略
+  uint32 duration_seconds = 2;
+  // 指定扫描的 Service UUID
+  repeated string service_uuids = 3;
+  // 设备名称前缀过滤
+  string name_prefix = 4;
+  // 是否允许重复发现事件
+  bool allow_duplicates = 5;
+  // 指定蓝牙适配器
+  string adapter_id = 6;
+}
+
+// 停止扫描
+message StopScanCommand {
+  // 要停止的扫描任务 ID
+  string scan_id = 1;
+}
+
+// ============================================================
+// 7. 蓝牙连接管理命令
+// ============================================================
+
+message ConnectDeviceCommand {
+  string device_id = 1;
+  // 连接超时时间，单位毫秒
+  uint32 timeout_ms = 2;
+  // 连接后是否自动订阅已配置的通知
+  bool auto_subscribe_notifications = 3;
+}
+
+message DisconnectDeviceCommand {
+  string device_id = 1;
+}
+
+// ============================================================
+// 8. GATT 特征值操作命令
+// ============================================================
+
+// 读取特征值
+message ReadCharacteristicCommand {
+  string device_id = 1;
+  // GATT Service UUID
+  string service_uuid = 2;
+  // Characteristic UUID
+  string characteristic_uuid = 3;
+  uint32 timeout_ms = 4;
+}
+
+// 写入特征值
+message WriteCharacteristicCommand {
+  string device_id = 1;
+  string service_uuid = 2;
+  string characteristic_uuid = 3;
+  // 要写入的二进制数据
+  bytes data = 4;
+  // 是否要求 Write With Response
+  bool with_response = 5;
+  uint32 timeout_ms = 6;
+}
+
+// 开启通知
+message StartNotifyCommand {
+  string device_id = 1;
+  string service_uuid = 2;
+  string characteristic_uuid = 3;
+}
+
+// 停止通知
+message StopNotifyCommand {
+  string device_id = 1;
+  string service_uuid = 2;
+  string characteristic_uuid = 3;
+}
+
+// ============================================================
+// 9. 统一命令结构
+// ============================================================
+
+message AgentCommand {
+  // 命令唯一 ID
+  string command_id = 1;
+  // 命令过期时间
+  // 超过该时间，Agent 必须拒绝执行
+  google.protobuf.Timestamp expires_at = 2;
+  // 命令优先级，数值越高优先级越高
+  int32 priority = 3;
+
+  // 具体命令
+  oneof action {
+    StartScanCommand start_scan = 20;
+    StopScanCommand stop_scan = 21;
+    ConnectDeviceCommand connect_device = 22;
+    DisconnectDeviceCommand disconnect_device = 23;
+    ReadCharacteristicCommand read_characteristic = 24;
+    WriteCharacteristicCommand write_characteristic = 25;
+    StartNotifyCommand start_notify = 26;
+    StopNotifyCommand stop_notify = 27;
+  }
+}
+
+// ============================================================
+// 10. 命令接收确认
+// ============================================================
+
+message CommandAck {
+  // 对应命令 ID
+  string command_id = 1;
+  // 接收状态
+  CommandAckStatus status = 2;
+  // 拒绝原因
+  ErrorInfo error = 3;
+  // Agent 接收时间
+  google.protobuf.Timestamp received_at = 4;
+}
+
+enum CommandAckStatus {
+  // 未指定的接收状态
+  COMMAND_ACK_STATUS_UNSPECIFIED = 0;
+  // 已收到命令
+  COMMAND_ACK_STATUS_RECEIVED = 1;
+  // 已进入执行队列
+  COMMAND_ACK_STATUS_ACCEPTED = 2;
+  // 因参数、过期、会话等原因拒绝
+  COMMAND_ACK_STATUS_REJECTED = 3;
+  // 命令 ID 已经处理过
+  COMMAND_ACK_STATUS_DUPLICATE = 4;
+}
+
+// ============================================================
+// 11. 命令执行结果
+// ============================================================
+
+message CommandResult {
+  // 对应命令 ID
+  string command_id = 1;
+  // 最终执行状态
+  CommandExecutionStatus status = 2;
+  // 开始执行时间
+  google.protobuf.Timestamp started_at = 3;
+  // 执行结束时间
+  google.protobuf.Timestamp finished_at = 4;
+  // 执行失败时的错误
+  ErrorInfo error = 5;
+  // 具体执行结果
+  oneof result {
+    DeviceOperationResult device_operation = 20;
+    CharacteristicReadResult characteristic_read = 21;
+    CharacteristicWriteResult characteristic_write = 22;
+  }
+}
+
+enum CommandExecutionStatus {
+  // 未指定的执行状态
+  COMMAND_EXECUTION_STATUS_UNSPECIFIED = 0;
+  // 正在执行
+  COMMAND_EXECUTION_STATUS_RUNNING = 1;
+  // 成功完成
+  COMMAND_EXECUTION_STATUS_SUCCEEDED = 2;
+  // 执行失败
+  COMMAND_EXECUTION_STATUS_FAILED = 3;
+  // 执行取消
+  COMMAND_EXECUTION_STATUS_CANCELLED = 4;
+  // 执行超时
+  COMMAND_EXECUTION_STATUS_TIMEOUT = 5;
+}
+
+message DeviceOperationResult {
+  string device_id = 1;
+  bool connected = 2;
+  string message = 3;
+}
+
+message CharacteristicReadResult {
+  string device_id = 1;
+  string service_uuid = 2;
+  string characteristic_uuid = 3;
+  bytes data = 4;
+}
+
+message CharacteristicWriteResult {
+  string device_id = 1;
+  string service_uuid = 2;
+  string characteristic_uuid = 3;
+  uint32 bytes_written = 4;
+}
+
+// ============================================================
+// 12. 蓝牙扫描生命周期事件
+// ============================================================
+
+message ScanEvent {
+  string scan_id = 1;
+  oneof event {
+    ScanStartedEvent started = 20;
+    ScanProgressEvent progress = 21;
+    ScanCompletedEvent completed = 22;
+    ScanFailedEvent failed = 23;
+  }
+}
+
+message ScanStartedEvent {
+  google.protobuf.Timestamp started_at = 1;
+  string adapter_id = 2;
+}
+
+message ScanProgressEvent {
+  // 当前已经发现的设备总数
+  uint32 discovered_count = 1;
+  google.protobuf.Timestamp reported_at = 2;
+}
+
+message ScanCompletedEvent {
+  // 最终发现设备数量
+  uint32 discovered_count = 1;
+  google.protobuf.Timestamp started_at = 2;
+  google.protobuf.Timestamp finished_at = 3;
+}
+
+message ScanFailedEvent {
+  ErrorInfo error = 1;
+  google.protobuf.Timestamp failed_at = 2;
+}
+
+// ============================================================
+// 13. 蓝牙设备事件
+// ============================================================
+
+message DeviceEvent {
+  string scan_id = 1;
+  oneof event {
+    DeviceDiscoveredEvent discovered = 20;
+    DeviceUpdatedEvent updated = 21;
+    DeviceConnectedEvent connected = 22;
+    DeviceDisconnectedEvent disconnected = 23;
+    DeviceNotificationEvent notification = 24;
+  }
+}
+
+message DeviceDiscoveredEvent {
+  BluetoothDevice device = 1;
+}
+
+message DeviceUpdatedEvent {
+  BluetoothDevice device = 1;
+  // 发生变化的字段名称
+  repeated string changed_fields = 2;
+}
+
+message DeviceConnectedEvent {
+  string device_id = 1;
+  google.protobuf.Timestamp connected_at = 2;
+}
+
+message DeviceDisconnectedEvent {
+  string device_id = 1;
+  google.protobuf.Timestamp disconnected_at = 2;
+  string reason = 3;
+}
+
+message DeviceNotificationEvent {
+  string device_id = 1;
+  string service_uuid = 2;
+  string characteristic_uuid = 3;
+  // 通知数据
+  bytes data = 4;
+
+  google.protobuf.Timestamp received_at = 5;
+}
+
+message ConnectedDevice {
+  string device_id = 1;
+  string address = 2;
+  string name = 3;
+  google.protobuf.Timestamp connected_at = 4;
+}
+
+// ============================================================
+// 14. 服务端通知
+// ============================================================
+
+message ServerNotice {
+  ServerNoticeType type = 1;
   string message = 2;
-  // 是否已关闭
-  bool closed = 3;
-  // 是否正在扫描
-  bool scanning = 4;
-  // 发现的设备数量
-  int32 discovered_count = 5;
-  // 连接的设备数量
-  int32 connected_count = 6;
-  // 连接的设备列表
-  repeated string connected_devices = 7;
+
+  // 可选的过期时间
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+enum ServerNoticeType {
+  // 未指定的通知类型
+  SERVER_NOTICE_TYPE_UNSPECIFIED = 0;
+  // 会话被替换
+  SERVER_NOTICE_TYPE_SESSION_REPLACED = 1;
+  // 强制断开连接
+  SERVER_NOTICE_TYPE_FORCE_DISCONNECT = 2;
+  // 配置已更改
+  SERVER_NOTICE_TYPE_CONFIG_CHANGED = 3;
+  // 需要升级
+  SERVER_NOTICE_TYPE_UPGRADE_REQUIRED = 4;
+}
+
+// ============================================================
+// 15. 统一错误信息
+// ============================================================
+
+message ErrorInfo {
+  ErrorCode code = 1;
+  string message = 2;
+  // 是否允许重试
+  bool retryable = 3;
+  // 扩展错误信息
+  map<string, string> details = 4;
+}
+
+enum ErrorCode {
+  // 未指定的错误码
+  ERROR_CODE_UNSPECIFIED = 0;
+  // 参数无效
+  ERROR_CODE_INVALID_ARGUMENT = 1;
+  // 未认证
+  ERROR_CODE_UNAUTHENTICATED = 2;
+  // 权限 denied
+  ERROR_CODE_PERMISSION_DENIED = 3;
+  // Agent 离线
+  ERROR_CODE_AGENT_OFFLINE = 4;
+  // 会话无效
+  ERROR_CODE_SESSION_INVALID = 5;
+  // 命令过期
+  ERROR_CODE_COMMAND_EXPIRED = 6;
+  // 命令重复
+  ERROR_CODE_COMMAND_DUPLICATE = 7;
+  // 设备未找到
+  ERROR_CODE_DEVICE_NOT_FOUND = 8;
+  // 设备已连接
+  ERROR_CODE_DEVICE_ALREADY_CONNECTED = 9;
+  // 设备未连接
+  ERROR_CODE_DEVICE_NOT_CONNECTED = 10;
+  // 蓝牙不可用
+  ERROR_CODE_BLUETOOTH_UNAVAILABLE = 11;
+  // 蓝牙已禁用
+  ERROR_CODE_BLUETOOTH_DISABLED = 12;
+  // 扫描正在运行
+  ERROR_CODE_SCAN_ALREADY_RUNNING = 13;
+  // 扫描未运行
+  ERROR_CODE_SCAN_NOT_RUNNING = 14;
+  // 连接超时
+  ERROR_CODE_CONNECTION_TIMEOUT = 15;
+  // GATT 操作失败
+  ERROR_CODE_GATT_OPERATION_FAILED = 16;
+  // 不支持的操作
+  ERROR_CODE_UNSUPPORTED_OPERATION = 17;
+  // 内部错误
+  ERROR_CODE_INTERNAL_ERROR = 18;
+  // 速率限制
+  ERROR_CODE_RATE_LIMITED = 19;
 }
