@@ -21,7 +21,7 @@ app:
 mqtt:
   host: "127.0.0.1"                # Broker 地址（服务器部署时改为实际地址）
   port: 1883                       # Broker 端口
-  username: "agent_service"        # 用户名
+  username: "agent_user"           # 用户名
   password: "admin"                # 密码
   client_id: ""                    # 留空则自动使用 app.agent_id
   keepalive: 60                    # MQTT keepalive（秒）
