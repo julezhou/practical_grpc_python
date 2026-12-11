@@ -211,7 +211,13 @@ class BleScanner:
     # ------------------------------------------------------------------
 
     async def _run_scan(self, context: ScanContext) -> None:
-        """扫描协程：启动 bleak 扫描 → 等待时长 → 正常收尾"""
+        """扫描协程：启动 bleak 扫描 → 等待时长 → discover 兜底 → 正常收尾
+
+        双保险策略：
+          1. detection_callback 实时逐条上报（满足"设备及时返回 Web"）；
+          2. 扫描结束时用 BleakScanner.discover 兜底，把回调漏掉的设备补上。
+             Windows 上 detection_callback 存在不可靠的情况，discover 是稳定兜底。
+        """
 
         def on_detection(device: BLEDevice, adv: AdvertisementData) -> None:
             # bleak 回调是同步函数，内部再调度异步处理
@@ -248,6 +254,10 @@ class BleScanner:
             except Exception:
                 logger.exception("扫描结束时停止扫描器出错: %s", context.scan_id)
 
+            # ---------- discover 兜底：补齐 detection_callback 漏掉的设备 ----------
+            # Windows 上 detection_callback 可能不触发，用一次性 discover 保证设备能被发现
+            await self._discover_fallback(context)
+
             if context.progress_task is not None:
                 context.progress_task.cancel()
 
@@ -275,6 +285,54 @@ class BleScanner:
             )
             if self._active is context:
                 self._active = None
+
+    async def _discover_fallback(self, context: ScanContext) -> None:
+        """
+        discover 兜底扫描：用 BleakScanner.discover 一次性发现设备，
+        把 detection_callback 漏掉（或 Windows 上未触发）的设备补进结果并逐条上报。
+
+        只上报尚未被记录（按地址去重）的设备，避免与回调上报重复。
+        """
+        try:
+            # 短超时兜底，避免显著拉长总扫描时长
+            found = await BleakScanner.discover(
+                timeout=min(float(context.duration_seconds), 5.0),
+                return_adv=True,
+            )
+        except Exception as exc:
+            logger.warning("discover 兜底扫描失败: %s", exc)
+            return
+
+        for address, (device, adv) in found.items():
+            if context.stopping:
+                return
+            # 已通过回调记录过的设备跳过，避免重复上报
+            if address in context.devices:
+                continue
+
+            name = device.name or (adv.local_name if adv else "") or ""
+            now = utc_now()
+            record = ScannedDevice(
+                device_id=address,
+                address=address,
+                name=name,
+                rssi=int((adv.rssi if adv and adv.rssi is not None else 0) or 0),
+                service_uuids=[str(u) for u in (adv.service_uuids if adv else []) or []],
+                first_seen_at=now,
+                last_seen_at=now,
+            )
+            context.devices[address] = record
+            await self._publish(
+                BluetoothEvent(
+                    event="device_discovered",
+                    address=address,
+                    scan_id=context.scan_id,
+                    data=record.to_dict(),
+                    message=name or "未命名设备",
+                    timestamp=now,
+                )
+            )
+        logger.info("discover 兜底补齐 %s 台设备 scan_id=%s", len(found), context.scan_id)
 
     # ------------------------------------------------------------------
     # 广播处理
