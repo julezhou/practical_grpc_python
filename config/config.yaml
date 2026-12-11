@@ -1,45 +1,65 @@
-# 项目配置文件（application_config.py 启动时加载）
-# 也可以用 config.{APP_ENV}.yaml 覆盖同名配置（APP_ENV 环境变量默认 dev）
-server:
-  port: 8080
+# =====================================================================
+# practical_grpc_python 主配置文件
+# ---------------------------------------------------------------------
+# 加载顺序：config/config.yaml（本文件）
+#          → config/config.{APP_ENV}.yaml（存在时按递归合并覆盖同名项）
+# 说明：MQTT 配置必须放在顶层 mqtt: 段（与 Java 端约定一致），
+#       命令行/环境变量 APP_ENV 默认为 dev。
+# =====================================================================
 
-# 项目基本信息
+# ---------- Agent 身份 ----------
+# 与 Java 端 MQTT 主题 agent/{tenant_id}/{agent_id}/up|down 一一对应
 app:
-  name: Bluetooth Agent       # 应用名称（GetHealth / GetStatus 接口返回）
-  version: 1.0.0              # 应用版本
-  debug: true
-  mqtt:
-    host: "mqtt.eclipse.org"
-    port: 1883
-    username: "agent_service"
-    password: "admin"
+  name: Bluetooth Agent            # 应用名称（日志与状态上报使用）
+  version: 1.0.0                   # Agent 软件版本（AgentHello.agent_version）
+  debug: true                      # 调试模式：输出更详细日志
+  tenant_id: "default-tenant"      # 租户 ID
+  agent_id: "agent-local-001"      # Agent 唯一 ID（同一租户下不可重复）
 
-# 蓝牙配置
-bluetooth:
-  # 扫描
-  scan:
-    # 扫描时间
-    timeout: 10
-  # 连接
-  connect:
-    # 连接操作超时
-    timeout: 15
-    # 最大连接设备数量
-    max_count: 10
-  # 重连
+# ---------- MQTT 传输 ----------
+# Python Agent 与 Java 服务之间通过 MQTT 收发 AgentMessage（protobuf 二进制）
+mqtt:
+  host: "127.0.0.1"                # Broker 地址（服务器部署时改为实际地址）
+  port: 1883                       # Broker 端口
+  username: "agent_service"        # 用户名
+  password: "admin"                # 密码
+  client_id: ""                    # 留空则自动使用 app.agent_id
+  keepalive: 60                    # MQTT keepalive（秒）
+  qos_up: 1                        # 上行消息 QoS（hello/命令结果等可靠消息）
+  qos_down: 1                      # 下行订阅 QoS
+  tls:
+    enabled: false                 # 是否启用 TLS（生产环境建议开启）
+    ca_certs: ""                   # CA 证书路径（相对项目根目录或绝对路径）
+    certfile: ""                   # 客户端证书（可选，双向 TLS）
+    keyfile: ""                    # 客户端私钥（可选，双向 TLS）
+    insecure: false                # 跳过服务器证书校验（仅调试用）
   reconnect:
-    # 自动重连
-    auto: true
-    # 重连间隔
-    interval: 5
-    # 重连间隔最大值
-    interval_max: 60
-    # 最大重连次数
-    attempt_max: 10
+    enabled: true                  # 断线自动重连
+    delay: 5                       # 首次重连间隔（秒）
+    delay_max: 60                  # 最大重连间隔（秒）
 
-# 日志配置
+# ---------- 心跳 / 状态上报 ----------
+heartbeat:
+  interval_seconds: 30             # 默认心跳间隔；服务端 Welcome 可下发新值
+  status_report_every: 3          # 每 N 次心跳额外发送一次 AgentStatusReport
+
+# ---------- 蓝牙能力 ----------
+bluetooth:
+  scan:
+    timeout: 10                   # 默认扫描时长（秒）；命令可覆盖
+    progress_interval: 2          # 扫描进度事件 ScanProgressEvent 上报间隔（秒）
+  connect:
+    timeout: 15                   # 默认连接超时（秒）；命令可覆盖（timeout_ms）
+    max_count: 10                 # 最大同时连接设备数
+  reconnect:
+    auto: true                    # 意外断开后是否自动重连
+    interval: 5                   # 重连初始间隔（秒），指数退避
+    interval_max: 60              # 重连最大间隔（秒）
+    attempt_max: 10               # 最大重连次数
+
+# ---------- 日志 ----------
 logging:
-  level: INFO
-  file: logs/app.log
-  max_bytes: 10485760
-  backup_count: 5
+  level: INFO                      # DEBUG / INFO / WARNING / ERROR
+  file: logs/app.log               # 相对项目根目录；留空则只输出控制台
+  max_bytes: 10485760              # 单文件最大 10MB
+  backup_count: 5                  # 轮转保留份数

@@ -1,94 +1,176 @@
-# 服务入口：初始化配置 → 启动蓝牙运行时 → 注册事件同步 → 常驻运行 gRPC 服务
+# =====================================================================
+# practical_grpc_python 启动入口
+# ---------------------------------------------------------------------
+# 启动顺序：
+#   1. 初始化项目根目录 / 运行环境
+#   2. 加载配置与日志
+#   3. 创建蓝牙管理器 + 蓝牙事件循环
+#   4. 创建 MQTT 传输
+#   5. 启动 AgentService（Hello 握手 → 心跳 → 命令处理 → 事件上行）
+#
+# 总体架构：
+#   Web —— HTTP/WebSocket —— Java —— MQTT —— Python Agent（本进程）
+# =====================================================================
+
+from __future__ import annotations
+
 import logging
 import os
+import signal
+import sys
 from pathlib import Path
 
+# ------------------------------------------------------------------
+# 1. 项目信息必须最先初始化（app_config 依赖 project_root 读 YAML）
+# ------------------------------------------------------------------
 import main.config.pro_info as pro_info
-
-logger = logging.getLogger(__name__)
 
 pro_info.info.project_root = Path(__file__).resolve().parent
 pro_info.info.run_env = os.getenv("APP_ENV", "dev")
 
-# 先设置项目根目录，再初始化日志：日志配置需要读取 config/ 下的 YAML
+# ------------------------------------------------------------------
+# 2. 日志（会连带加载 app_config / app_info）
+# ------------------------------------------------------------------
 from main.config.logging_config import setup_logging
 
 setup_logging()
 
 import main.config.app_info as app_info
-from main.bluetooth.bluetooth_runtime import BluetoothRuntime  # 蓝牙运行时类：在独立线程中运行 asyncio 事件循环
+from main.agent.agent_service import AgentService
+from main.bluetooth.manager import BluetoothManager
+from main.bluetooth.runtime import BluetoothRuntime
+from main.transport.mqtt_transport import MqttTransport
+
+logger = logging.getLogger(__name__)
 
 
-def _on_bluetooth_event(event):
-    """
-    蓝牙事件同步回调（由蓝牙事件循环线程调用）：
-    把扫描/连接等关键事件同步到 app_info 全局状态，
-    供 AgentServer 的 GetHealth / GetStatus 接口返回实时数据
-    """
-    if event.event == "scan_started":
-        # 扫描开始：清空上一次扫描的设备列表，数量按本次扫描重新统计
-        app_info.info.reset_bluetooth_device_list()
-        app_info.info.incr_bluetooth_scanning(True)
-    elif event.event == "scan_completed":
-        # 扫描结束：清除扫描中标记
-        app_info.info.incr_bluetooth_scanning(False)
-    elif event.event == "device_discovered":
-        # 发现设备：登记到设备列表（去重并同步数量）
-        app_info.info.add_bluetooth_device_list(event.address)
-    elif event.event in ("device_connected", "reconnect_succeeded"):
-        # 连接成功 / 重连成功：登记到已连接列表
-        app_info.info.add_bluetooth_connected_device_list(event.address)
-    elif event.event in ("device_disconnected", "reconnect_exhausted"):
-        # 断开 / 重连耗尽：从已连接列表移除
-        app_info.info.remove_bluetooth_connected_device_list(event.address)
+# =====================================================================
+# 模块装配
+# =====================================================================
+
+def build_bluetooth_runtime() -> tuple[BluetoothRuntime, BluetoothManager]:
+    """创建蓝牙管理器与事件循环运行时"""
+    manager = BluetoothManager(config=app_info.info)
+    runtime = BluetoothRuntime(manager=manager)
+    runtime.start()
+    logger.info("蓝牙运行时就绪")
+    return runtime, manager
 
 
-async def _register_event(manager):
-    """注册蓝牙事件监听：在蓝牙事件循环中执行的协程（submit 只接受协程）"""
-    # 订阅蓝牙运行时事件，维护全局状态（扫描中 / 设备数量 / 已连接列表）
-    manager.events.subscribe(_on_bluetooth_event)
-    logger.info("蓝牙事件监听已注册")
+def build_mqtt_transport() -> MqttTransport:
+    """按配置创建 MQTT 传输层"""
+    state = app_info.info
+    return MqttTransport(
+        host=state.mqtt_host,
+        port=state.mqtt_port,
+        tenant_id=state.tenant_id,
+        agent_id=state.agent_id,
+        username=state.mqtt_username,
+        password=state.mqtt_password,
+        client_id=state.mqtt_client_id,
+        keepalive=state.mqtt_keepalive,
+        qos_up=state.mqtt_qos_up,
+        qos_down=state.mqtt_qos_down,
+        tls_enabled=state.mqtt_tls_enabled,
+        tls_ca_certs=state.mqtt_tls_ca_certs,
+        tls_certfile=state.mqtt_tls_certfile,
+        tls_keyfile=state.mqtt_tls_keyfile,
+        tls_insecure=state.mqtt_tls_insecure,
+        reconnect_enabled=state.mqtt_reconnect_enabled,
+        reconnect_delay=state.mqtt_reconnect_delay,
+        reconnect_delay_max=state.mqtt_reconnect_delay_max,
+        project_root=pro_info.info.project_root,
+    )
 
 
-def bluetooth_server() -> BluetoothRuntime:
-    """启动蓝牙运行时（事件循环 + 蓝牙管理器）并注册业务事件监听"""
-    try:
-        runtime = BluetoothRuntime()
-        runtime.start()
-        runtime.submit(
-            _register_event(runtime.manager)
-        )
-    except Exception:
-        logger.exception("启动蓝牙服务器时出错")
-        # 蓝牙运行时是全部业务的基础，启动失败则退出程序
-        raise SystemExit(1)
-    return runtime
-
+# =====================================================================
+# 启动横幅
+# =====================================================================
 
 def color_bool(value: bool, info: object) -> str:
-    color = "\033[32m" if value else "\033[31m"  # 32 绿，31 红
+    """ANSI 着色：True 绿色，False 红色"""
+    color = "\033[32m" if value else "\033[31m"
     return f"{color}{info}\033[0m"
 
 
-# 按装订区域中的绿色按钮以运行脚本。
-if __name__ == '__main__':
-    header_str = ''
-    for i in range(90):
-        header_str += '='
+def print_banner() -> None:
+    """启动横幅：展示 Agent 身份与运行环境"""
+    header = "=" * 90
     logger.info(
-        '\n\033[32m' + header_str + '\033[0m\n' +
+        "\n\033[32m%s\033[0m\n"
         "\n\t\t\t\t====== Agent Info ======\n"
-        "\t\t\t\tAgent Run Env: %s,\n"
-        "\t\t\t\tAgent Name: %s,\n"
-        "\t\t\t\tAgent Version: %s,\n"
-        "\t\t\t\tAgent Debug: %s\n"+
-        '\n\033[32m' + header_str + '\033[0m\n',
+        "\t\t\t\tAgent Run Env: %s\n"
+        "\t\t\t\tAgent Name: %s\n"
+        "\t\t\t\tAgent ID: %s / %s\n"
+        "\t\t\t\tAgent Version: %s\n"
+        "\t\t\t\tAgent Debug: %s\n"
+        "\t\t\t\tMQTT Broker: %s:%s\n"
+        "\n\033[32m%s\033[0m\n",
+        header,
         color_bool(pro_info.info.run_env != "dev", pro_info.info.run_env),
         app_info.info.agent_name,
+        app_info.info.tenant_id,
+        app_info.info.agent_id,
         app_info.info.agent_version,
         color_bool(app_info.info.agent_debug, app_info.info.agent_debug),
+        app_info.info.mqtt_host,
+        app_info.info.mqtt_port,
+        header,
     )
-    # 1. 启动蓝牙运行时：事件循环 + 蓝牙管理器 + 事件状态同步
-    runtime = bluetooth_server()
-    logger.info("蓝牙运行时已启动")
 
+
+# =====================================================================
+# 主流程
+# =====================================================================
+
+def main() -> None:
+    """进程主入口：装配模块并运行 Agent，直到收到中断信号"""
+    print_banner()
+
+    # 蓝牙能力
+    runtime, manager = build_bluetooth_runtime()
+
+    # MQTT 传输
+    transport = build_mqtt_transport()
+
+    # Agent 业务编排
+    agent = AgentService(
+        app_state=app_info.info,
+        transport=transport,
+        runtime=runtime,
+        manager=manager,
+    )
+
+    # ------------------------------------------------------------------
+    # 信号处理：Ctrl+C / SIGTERM → 优雅停机
+    # ------------------------------------------------------------------
+    def _shutdown(signum, frame) -> None:
+        logger.info("收到停止信号 %s，准备退出", signum)
+        agent.stop()
+        try:
+            runtime.stop()
+        except Exception:
+            logger.exception("关闭蓝牙运行时失败")
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, _shutdown)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _shutdown)
+
+    # 启动（阻塞直到 stop）
+    try:
+        agent.start()
+    except KeyboardInterrupt:
+        _shutdown(signal.SIGINT, None)
+    except Exception:
+        logger.exception("Agent 运行异常")
+        agent.stop()
+        try:
+            runtime.stop()
+        except Exception:
+            logger.exception("关闭蓝牙运行时失败")
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

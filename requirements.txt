@@ -1,12 +1,31 @@
-# 项目 Python 依赖清单，由 env_init.sh 首次运行时生成
-# 可手工修改，重新执行 env_init.sh 会按最新清单安装
+# =====================================================================
+# practical_grpc_python 依赖清单
+# ---------------------------------------------------------------------
+# 安装：./env_init.sh  或  pip install -r requirements.txt
+# 说明：Agent 与 Java 之间使用 MQTT + protobuf（agent.proto），不再依赖 gRPC 运行时。
+#       grpcio-tools 仅用于 compile.sh 编译 proto，属开发期工具。
+# =====================================================================
 
-# gRPC 核心库：提供 gRPC 服务端 / 客户端运行时
-grpcio==1.84.0
-# protoc 编译插件：compile.sh 生成 gRPC 代码时使用
-grpcio-tools==1.84.0
-# protobuf 运行时：消息序列化 / 反序列化
-protobuf==7.36.2
-# YAML 解析库：application_config.py 读取 config 下的配置文件
-PyYAML==6.0.4
+# ---------- 协议序列化 ----------
+# protobuf 运行时：AgentMessage 编解码（与 proto/generated/agent_pb2.py 匹配）
+protobuf>=5.26,<8
+
+# ---------- 传输层 ----------
+# MQTT 客户端：与 Java 服务收发 AgentMessage 二进制
+paho-mqtt>=1.6.1,<3
+
+# ---------- 蓝牙层 ----------
+# 跨平台 BLE 访问（扫描 / 连接 / GATT 读写 / 通知）
 bleak>=1.0.0
+
+# ---------- 配置 ----------
+# YAML 配置文件解析（main/config/app_config.py）
+PyYAML>=6.0
+
+# ---------- 进程指标（可选） ----------
+# 心跳中的内存 / CPU 采集；未安装时自动降级为 0，不影响主流程
+psutil>=5.9
+
+# ---------- 开发期工具 ----------
+# 提供 grpc_tools.protoc，compile.sh 用于生成 proto/generated/agent_pb2.py
+grpcio-tools>=1.62
