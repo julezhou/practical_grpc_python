@@ -95,6 +95,20 @@ message AgentWelcome {
   uint32 heartbeat_interval_seconds = 4;
   // 服务器说明
   string message = 5;
+  // 自动连接清单：Agent 上线（状态正常）后需自动连接的设备列表。
+  // 每项由 mac + 服务 UUID 唯一确定一台设备。
+  repeated AutoConnectTarget auto_connect_targets = 6;
+}
+
+// 自动连接目标：由 MAC 地址 + 服务 UUID 联合唯一定位一台蓝牙设备。
+// 服务 UUID 同时用于连接后校验该设备确实提供对应 GATT 服务。
+message AutoConnectTarget {
+  // 设备 MAC 地址（BLE 地址，用于定位设备）
+  string device_mac = 1;
+  // 服务 UUID（用于扫描过滤 / 精准定位 / 连接校验）
+  string service_uuid = 2;
+  // 可选：连接后是否自动订阅已配置的通知（读取 UUID 接收数据）
+  bool auto_subscribe_notifications = 3;
 }
 
 enum AgentPlatform {

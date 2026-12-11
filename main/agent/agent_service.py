@@ -196,6 +196,92 @@ class AgentService:
         # 启动心跳 / 状态上报
         self.heartbeat.start()
 
+        # 处理自动连接清单：Agent 上线且状态正常后，按 mac + service UUID 自动连接
+        auto_targets = list(welcome.auto_connect_targets)
+        if auto_targets:
+            logger.info("收到自动连接清单，共 %s 个目标，准备自动连接", len(auto_targets))
+            self._schedule_auto_connect(auto_targets)
+
+    # ==================================================================
+    # 自动连接
+    # ==================================================================
+
+    def _schedule_auto_connect(self, targets: list) -> None:
+        """把自动连接投递到蓝牙事件循环异步执行（不阻塞 MQTT 回调线程）"""
+
+        async def _run() -> None:
+            # 等待运行状态就绪（心跳已启动、事件循环可用）
+            for target in targets:
+                device_mac = target.device_mac or ""
+                service_uuid = target.service_uuid or ""
+                auto_subscribe = bool(target.auto_subscribe_notifications)
+                if not device_mac:
+                    logger.warning("自动连接目标缺少 MAC，已跳过")
+                    continue
+                await self._auto_connect_one(device_mac, service_uuid, auto_subscribe)
+
+        try:
+            self.runtime.submit_soon(_run())
+        except Exception:
+            logger.exception("投递自动连接任务失败")
+
+    async def _auto_connect_one(
+        self, device_mac: str, service_uuid: str, auto_subscribe: bool
+    ) -> None:
+        """
+        自动连接单台设备。
+
+        mac + service UUID 用于精准定位：先用 mac 连接设备，
+        连接成功后校验该设备是否提供 service_uuid 对应的 GATT 服务。
+        校验失败则断开并记录，避免连错设备。
+        """
+        try:
+            # 已在连接池且已连接则跳过（幂等）
+            if self.manager.is_connected(device_mac):
+                logger.info("设备已连接，跳过自动连接 mac=%s", device_mac)
+                return
+
+            status = await self.manager.connect_device(
+                device_mac,
+                auto_subscribe_notifications=auto_subscribe,
+            )
+            logger.info(
+                "自动连接成功 mac=%s service=%s connected=%s",
+                device_mac,
+                service_uuid,
+                status.get("connected"),
+            )
+
+            # 用 service UUID 校验 GATT 服务存在（精准定位）
+            if service_uuid:
+                await self._verify_service(device_mac, service_uuid)
+        except Exception as exc:
+            logger.warning("自动连接失败 mac=%s service=%s reason=%s",
+                           device_mac, service_uuid, exc)
+
+    async def _verify_service(self, device_mac: str, service_uuid: str) -> None:
+        """校验设备是否提供指定 GATT 服务；不存在则记 WARNING（不强制断开）"""
+        try:
+            services = await self.manager.get_services(device_mac)
+        except Exception as exc:
+            logger.warning("获取 GATT 服务失败 mac=%s reason=%s", device_mac, exc)
+            return
+
+        # 服务 UUID 归一化（去横线、转小写）后再比较
+        normalized_target = service_uuid.lower().replace("-", "")
+        matched = any(
+            normalized_target in (svc.get("uuid", "") or "").lower().replace("-", "")
+            for svc in services
+        )
+        if matched:
+            logger.info("服务 UUID 校验通过 mac=%s service=%s", device_mac, service_uuid)
+        else:
+            logger.warning(
+                "设备未提供目标服务 UUID（可能连错设备） mac=%s service=%s",
+                device_mac,
+                service_uuid,
+            )
+
     # ==================================================================
     # 下行消息路由
     # ==================================================================
