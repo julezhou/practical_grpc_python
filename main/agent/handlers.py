@@ -106,9 +106,13 @@ async def handle_start_scan(ctx: CommandContext, action: agent_pb2.StartScanComm
       1. 启动扫描任务（立即返回）
       2. 扫描过程中的发现/进度/完成由 EventBridge 自动上行
       3. 本 handler 等待扫描结束后返回 CommandResult
+      4. 若开启 auto_connect，扫描结束后自动连接信号强度（RSSI）最高的设备
     """
     scan_id = action.scan_id or ctx.command_id
     started_at = converters.ts_now()
+
+    target_mac = action.target_mac or ""
+    auto_connect = bool(action.auto_connect)
 
     try:
         await ctx.manager.start_scan(
@@ -118,6 +122,8 @@ async def handle_start_scan(ctx: CommandContext, action: agent_pb2.StartScanComm
             name_prefix=action.name_prefix,
             allow_duplicates=bool(action.allow_duplicates),
             adapter_id=action.adapter_id or "default",
+            target_mac=target_mac,
+            auto_connect=auto_connect,
         )
     except AgentError:
         raise
@@ -132,10 +138,35 @@ async def handle_start_scan(ctx: CommandContext, action: agent_pb2.StartScanComm
     while scan_id in ctx.manager.get_active_scan_ids():
         await asyncio.sleep(0.5)
 
+    # ---------- 自动连接信号最强的设备 ----------
+    auto_connected_mac = ""
+    if auto_connect:
+        devices = ctx.manager.get_scan_result(scan_id)
+        if devices:
+            # 按 RSSI 降序取信号最强的设备（RSSI 越大信号越强）
+            strongest = max(devices, key=lambda d: d.rssi)
+            auto_connected_mac = strongest.address or strongest.device_id
+            logger.info(
+                "扫描结束，自动连接信号最强设备 mac=%s rssi=%s",
+                auto_connected_mac,
+                strongest.rssi,
+            )
+            try:
+                await ctx.manager.connect_device(
+                    auto_connected_mac,
+                    auto_subscribe_notifications=False,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "自动连接最强设备失败 mac=%s reason=%s", auto_connected_mac, exc
+                )
+        else:
+            logger.info("扫描未发现设备，跳过自动连接 scan_id=%s", scan_id)
+
     return _ok_device_result(
         ctx,
-        device_id="",
-        connected=False,
+        device_id=auto_connected_mac,
+        connected=bool(auto_connected_mac),
         message=f"扫描完成: {scan_id}",
     )
 

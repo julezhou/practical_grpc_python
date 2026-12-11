@@ -45,6 +45,8 @@ class ScanContext:
         name_prefix: str,
         allow_duplicates: bool,
         adapter_id: str,
+        target_mac: str = "",
+        auto_connect: bool = False,
     ) -> None:
         self.scan_id = scan_id
         self.duration_seconds = duration_seconds
@@ -52,6 +54,10 @@ class ScanContext:
         self.name_prefix = name_prefix
         self.allow_duplicates = allow_duplicates
         self.adapter_id = adapter_id
+        # 目标 MAC 过滤：非空时只上报地址匹配的设备（精准定位）
+        self.target_mac = target_mac
+        # 扫描结束后是否自动连接信号强度最高的设备
+        self.auto_connect = auto_connect
 
         self.started_at: datetime = utc_now()
         # 本次扫描发现的设备（地址 → 记录），用于去重与统计
@@ -81,6 +87,8 @@ class BleScanner:
         self.progress_interval = progress_interval
         # 当前活跃扫描（通常同时只有 1 个，受适配器限制）
         self._active: Optional[ScanContext] = None
+        # 最近一次扫描的结果缓存（scan_id → 设备列表），供扫描结束后查询
+        self._last_results: dict[str, list[ScannedDevice]] = {}
         # 保护并发 start/stop
         self._lock = asyncio.Lock()
 
@@ -102,6 +110,22 @@ class BleScanner:
         """当前活跃扫描 ID 列表（协议层 AgentStatusReport 使用）"""
         return [self._active.scan_id] if self._active and not self._active.stopping else []
 
+    def get_scan_result(self, scan_id: str) -> list[ScannedDevice]:
+        """
+        查询一次扫描发现的所有设备（按地址去重）。
+
+        用于扫描结束后的后续编排，例如「自动连接信号最强的设备」。
+        优先取结果缓存（扫描已结束后仍可查询）；扫描进行中则取当前活跃上下文。
+        若 scan_id 不存在，返回空列表。
+        """
+        cached = self._last_results.get(scan_id)
+        if cached is not None:
+            return list(cached)
+        context = self._active
+        if context is not None and context.scan_id == scan_id:
+            return list(context.devices.values())
+        return []
+
     # ------------------------------------------------------------------
     # 开始扫描
     # ------------------------------------------------------------------
@@ -115,6 +139,8 @@ class BleScanner:
         name_prefix: str = "",
         allow_duplicates: bool = False,
         adapter_id: str = "default",
+        target_mac: str = "",
+        auto_connect: bool = False,
     ) -> ScanContext:
         """
         启动一次扫描任务。
@@ -132,6 +158,8 @@ class BleScanner:
                 name_prefix=name_prefix,
                 allow_duplicates=allow_duplicates,
                 adapter_id=adapter_id,
+                target_mac=target_mac or "",
+                auto_connect=bool(auto_connect),
             )
             self._active = context
 
@@ -267,6 +295,14 @@ class BleScanner:
         if context.name_prefix and not name.startswith(context.name_prefix):
             return
 
+        # ---------- 目标 MAC 过滤 ----------
+        # 精准定位：仅上报地址匹配的设备（mac 归一化后比较）
+        if context.target_mac:
+            target = context.target_mac.lower().replace("-", "").replace(":", "")
+            actual = (device.address or "").lower().replace("-", "").replace(":", "")
+            if target and actual and target != actual:
+                return
+
         # ---------- Service UUID 过滤 ----------
         # 系统层过滤未必生效（平台差异），这里再兜底一次
         if context.service_uuids:
@@ -375,6 +411,10 @@ class BleScanner:
     async def _emit_completed(self, context: ScanContext) -> None:
         """发布扫描完成事件（stop_scan 与自然结束共用）"""
         finished_at = utc_now()
+
+        # 把本次扫描结果缓存，供扫描结束后的自动连接等编排查询
+        self._last_results[context.scan_id] = list(context.devices.values())
+
         await self._publish(
             BluetoothEvent(
                 event="scan_completed",

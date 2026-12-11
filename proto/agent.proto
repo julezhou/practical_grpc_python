@@ -263,6 +263,12 @@ message StartScanCommand {
   bool allow_duplicates = 5;
   // 指定蓝牙适配器
   string adapter_id = 6;
+  // 目标设备 MAC 地址过滤：非空时只上报 MAC 匹配的设备
+  // （配合 service_uuids 实现「mac + 服务 UUID」精准定位扫描）
+  string target_mac = 7;
+  // 是否在扫描结束后自动连接信号强度（RSSI）最高的设备
+  // 仅在提供了 target_mac / service_uuids 的精准定位场景下有意义
+  bool auto_connect = 8;
 }
 
 // 停止扫描

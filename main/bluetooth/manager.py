@@ -139,6 +139,8 @@ class BluetoothManager:
         name_prefix: str = "",
         allow_duplicates: bool = False,
         adapter_id: str = "default",
+        target_mac: str = "",
+        auto_connect: bool = False,
     ) -> dict[str, Any]:
         """
         开始扫描。
@@ -162,19 +164,27 @@ class BluetoothManager:
             name_prefix=name_prefix,
             allow_duplicates=allow_duplicates,
             adapter_id=adapter_id,
+            target_mac=target_mac or "",
+            auto_connect=bool(auto_connect),
         )
 
         logger.info(
-            "扫描已启动 scan_id=%s duration=%ss filters=%s",
+            "扫描已启动 scan_id=%s duration=%ss filters=%s mac=%s auto_connect=%s",
             scan_id,
             duration,
             service_uuids,
+            target_mac or "",
+            auto_connect,
         )
         return {
             "scan_id": context.scan_id,
             "started_at": context.started_at,
             "duration_seconds": duration,
         }
+
+    def get_scan_result(self, scan_id: str) -> list[ScannedDevice]:
+        """查询一次扫描发现的设备列表（供扫描结束后的自动连接等编排）"""
+        return self.scanner.get_scan_result(scan_id)
 
     async def stop_scan(self, scan_id: str) -> dict[str, Any]:
         """停止指定扫描任务"""
