@@ -1,4 +1,5 @@
 # practical_grpc_python
+-- Version 2.0 End
 
 基于 Python 的**蓝牙 Agent**（Bluetooth Agent）本地服务。  
 在总体架构 `Web —— HTTP/WebSocket —— Java —— MQTT —— Python Agent` 中承担最右端：
