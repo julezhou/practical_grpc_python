@@ -39,7 +39,6 @@ setup_logging()
 
 import main.config.app_info as app_info
 from main.bluetooth.manager_ble import manager_ble
-from main.bluetooth.connect_ble import connect_ble
 
 logger = logging.getLogger(__name__)
 
@@ -94,12 +93,6 @@ async def main() -> None:
     print_banner()
 
     await manager_ble.discover_scan()
-    # 连接设备 3C:4D:FB:63:2D:0F
-    await connect_ble.connect_device("3C:4D:FB:63:2D:0F")
-    logger.info("已连接设备 3C:4D:FB:63:2D:0F")
-    await connect_ble.notify_data("3C:4D:FB:63:2D:0F", "0000ff31-0000-1000-8000-00805f9b34fb")
-    await connect_ble.disconnect_device("3C:4D:FB:63:2D:0F")
-    logger.info("已断开设备 3C:4D:FB:63:2D:0F")
 
 
 if __name__ == "__main__":
