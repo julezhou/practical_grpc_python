@@ -63,6 +63,21 @@ class ManagerBle:
 
         return devices
 
+    def manage_device_enty_dto(self, device: BLEDevice):
+        """
+        管理蓝牙设备
+        :param device: 蓝牙设备
+        :return: 管理后的蓝牙设备
+        """
+        if device.address not in self.devices:
+            logger.info("[设备管理] 地址=%s | 名称=%s | 总数=%d",
+                        device.address, device.name, len(self.devices))
+            self.devices[device.address] = device
+        else:
+            logger.info("[设备管理] 地址=%s | 名称=%s | 总数=%d",
+                        device.address, device.name, len(self.devices))
+            self.devices[device.address] = device
+
     def manage_device_enty(self, device: agent_pb2.AgeBleDevice):
         """
         管理蓝牙设备
@@ -166,17 +181,7 @@ class ManagerBle:
             len(self.devices)
         )
 
-        device_back = self.build_device(
-            address=address,
-            name=device.name,
-            rssi=adv_data.rssi,
-            local_name=adv_data.local_name,
-            service_uuids=adv_data.service_uuids,
-            manufacturer_data=adv_data.manufacturer_data,
-            service_data=adv_data.service_data,
-            tx_power=adv_data.tx_power,
-        )
-        self.manage_device_enty(device=device_back)
+        self.manage_device_enty_dto(device=device)
 
     async def discover_scan(self, timeout=10, service_uuids: list = None):
         """
@@ -204,17 +209,7 @@ class ManagerBle:
         for address, (device, adv_data) in devices.items():
             logger.info("[发现设备] %s", address)
 
-            device_scan = self.build_device(
-                address=address,
-                name=device.name,
-                rssi=adv_data.rssi,
-                local_name=adv_data.local_name,
-                service_uuids=adv_data.service_uuids,
-                manufacturer_data=adv_data.manufacturer_data,
-                service_data=adv_data.service_data,
-                tx_power=adv_data.tx_power,
-            )
-            self.manage_device_enty(device=device_scan)
+            self.manage_device_enty_dto(device=device)
 
     async def runtime_scan(self, timeout=30):
         """
@@ -238,5 +233,6 @@ class ManagerBle:
             await scanner.stop()
 
         logger.info("扫描结束")
+
 
 manager_ble = ManagerBle()

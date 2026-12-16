@@ -1,5 +1,6 @@
 # 蓝牙连接管理模块
 import logging
+import asyncio
 
 from bleak import BleakClient
 from .manager_ble import manager_ble
@@ -15,19 +16,80 @@ class ConnectBle:
     def __init__(self):
         pass
 
-    async def connect_device(self, address: str):
+    def _get_client(self, address: str):
         """
-        连接 BLE 设备
+        获取已经连接的客户端
+        """
+        client = manager_ble.connected_devices.get(address)
 
-        :param address: BLE 设备地址
+        if client is None:
+            raise RuntimeError(f"设备 {address} 没有连接")
+
+        if not client.is_connected:
+            manager_ble.connected_devices.pop(address, None)
+            raise RuntimeError(f"设备 {address} 当前未连接")
+
+        return client
+
+    async def connect_device_by_uuid(self, uuid: str):
+        """
+        根据设备 UUID 连接 BLE 设备
+
+        :param uuid: 设备 UUID
         :return: (是否成功, 消息)
         """
         try:
-            # 检查设备是否存在
+            if not uuid:
+                return False, "设备 UUID 不能为空"
+
+            # 遍历已经扫描到的设备
+            target_address = None
+
+            for address, device_info in manager_ble.devices.items():
+
+                # 获取设备 UUID
+                device_uuid = getattr(device_info, "metadata", {}).get(
+                    "uuids", []
+                )
+
+                # 忽略大小写进行匹配
+                if uuid.lower() in [
+                    item.lower() for item in device_uuid
+                ]:
+                    target_address = address
+                    break
+
+            # 未找到设备
+            if target_address is None:
+                return False, f"未找到 UUID 为 {uuid} 的 BLE 设备"
+
+            # 调用现有连接方法
+            logger.info(f"根据 UUID {uuid} 连接设备 {target_address}")
+            return await self.connect_device(target_address)
+
+        except Exception as e:
+            logger.exception(f"根据 UUID {uuid} 连接设备失败")
+            return False, str(e)
+
+    async def connect_device(self, address: str):
+        """
+        连接 BLE 设备
+        :param address: BLE 设备地址
+        :return: (是否成功, 消息)
+        """
+        client = None
+
+        try:
+            # 获取扫描到的设备对象
             device_info = manager_ble.devices.get(address)
 
             if device_info is None:
                 return False, f"设备 {address} 不存在"
+
+            # 检查设备对象类型
+            print("设备对象:", device_info)
+            print("设备对象类型:", type(device_info))
+            print("设备地址类型:", type(address))
 
             # 检查是否已经连接
             existing_client = manager_ble.connected_devices.get(address)
@@ -36,11 +98,10 @@ class ConnectBle:
                 if existing_client.is_connected:
                     return True, f"设备 {address} 已连接"
 
-                # 清理失效连接
                 manager_ble.connected_devices.pop(address, None)
 
-            # 创建客户端
-            client = BleakClient(address)
+            # 使用扫描得到的 BLEDevice 对象创建客户端
+            client = BleakClient(device_info)
 
             # 建立连接
             await client.connect()
@@ -48,7 +109,7 @@ class ConnectBle:
             if not client.is_connected:
                 return False, f"设备 {address} 连接失败"
 
-            # 保存真实客户端实例
+            # 保存客户端实例
             manager_ble.connected_devices[address] = client
 
             logger.info(f"设备 {address} 连接成功")
@@ -58,35 +119,35 @@ class ConnectBle:
         except Exception as e:
             logger.exception(f"连接设备 {address} 失败")
 
-            # 连接失败时清理可能残留的客户端
+            # 清理连接记录
             manager_ble.connected_devices.pop(address, None)
+
+            # 清理可能残留的连接
+            if client is not None and client.is_connected:
+                await client.disconnect()
 
             return False, str(e)
 
     async def disconnect_device(self, address: str):
         """
         断开 BLE 设备
-
         :param address: BLE 设备地址
         :return: (是否成功, 消息)
         """
         try:
-            # 获取之前保存的客户端实例
             client = manager_ble.connected_devices.get(address)
 
             if client is None:
                 return False, f"设备 {address} 不存在连接记录"
 
-            # 执行断开
             if client.is_connected:
                 await client.disconnect()
 
-            # 确认断开
-            if client.is_connected:
-                return False, f"设备 {address} 断开失败"
-
             # 删除连接记录
             manager_ble.connected_devices.pop(address, None)
+
+            if client.is_connected:
+                return False, f"设备 {address} 断开失败"
 
             logger.info(f"设备 {address} 已断开连接")
 
@@ -96,53 +157,127 @@ class ConnectBle:
             logger.exception(f"断开设备 {address} 失败")
             return False, str(e)
 
-    async def read_data(self, address: str, uuid: str, data: bytes):
+    async def read_data(self, address: str, uuid: str):
+        """
+        读取 BLE 设备数据
+        :param address: BLE 设备地址
+        :param uuid: 特征 UUID
+        :return: (是否成功, 数据)
+        """
         try:
-            client = BleakClient(address)
+            # 获取已经连接的客户端
+            client = self._get_client(address)
+
+            # 读取特征值
             data = await client.read_gatt_char(uuid)
-            print("读取的数据：", data)
-            print("十六进制：", data.hex())
+
+            print("读取的数据:", data)
+            print("十六进制:", data.hex())
+
+            return True, data
+
         except Exception as e:
             logger.exception(f"读取设备 {address} 数据失败")
             return False, str(e)
 
-    async def write_data(self, address: str, uuid: str, data: bytes, response: bool = False):
+    async def write_data(
+            self,
+            address: str,
+            uuid: str,
+            data: bytes,
+            response: bool = False
+    ):
         """
         写入数据到 BLE 设备
         :param address: 设备地址
-        :param uuid: 特征UUID
+        :param uuid: 特征 UUID
         :param data: 写入数据
-        :param response: 是否等待响应(response=True 表示使用带 GATT 写响应的方式，具体是否支持取决于设备特征值的属性)
-        :return: 是否成功
+        :param response: 是否等待 GATT 写响应
         """
         try:
-            client = BleakClient(address)
-            await client.write_gatt_char(uuid, data, response)
-            print("写入的数据：", data)
-            print("十六进制：", data.hex())
+            # 获取已经连接的客户端
+            client = self._get_client(address)
+
+            # 写入特征值
+            await client.write_gatt_char(
+                uuid,
+                data,
+                response=response
+            )
+
+            print("写入的数据:", data)
+            print("十六进制:", data.hex())
+
+            return True, "数据写入成功"
+
         except Exception as e:
             logger.exception(f"写入设备 {address} 数据失败")
             return False, str(e)
 
-    # Notify：数据通知（实时接收）
-    async def notify_data(self, address: str, uuid: str):
+    async def notify_data(
+            self,
+            address: str,
+            uuid: str,
+            duration: float = 30
+    ):
         """
-        数据通知（实时接收）
+        BLE 数据通知（实时接收）
+
         :param address: 设备地址
-        :param uuid: 特征UUID
-        :return: 是否成功
+        :param uuid: 特征 UUID
+        :param duration: 监听时长，None 表示持续监听
         """
+        client = None
+        notify_started = False
+
         try:
-            client = BleakClient(address)
-            await client.start_notify(uuid, self.notification_handler)
-            await asyncio.sleep(30)
-            await client.stop_notify(uuid)
+            # 获取已经连接的客户端
+            client = self._get_client(address)
+
+            # 开启通知
+            await client.start_notify(
+                uuid,
+                self.notification_handler
+            )
+
+            notify_started = True
+
+            logger.info(f"设备 {address} 开始监听数据")
+
+            # 持续监听
+            if duration is None:
+                await asyncio.Event().wait()
+            else:
+                await asyncio.sleep(duration)
+
+            return True, "通知监听结束"
+
+        except asyncio.CancelledError:
+            logger.info(f"设备 {address} 通知监听已取消")
+            raise
+
         except Exception as e:
             logger.exception(f"设备 {address} 数据通知失败")
             return False, str(e)
 
-    def notification_handler(sender, data):
-        print("收到设备数据：", data.hex())
+        finally:
+            # 停止通知，但不主动断开蓝牙连接
+            if notify_started and client is not None:
+                try:
+                    await client.stop_notify(uuid)
+                    logger.info(f"设备 {address} 已停止通知")
+                except Exception:
+                    logger.exception(f"设备 {address} 停止通知失败")
+
+    def notification_handler(self, sender, data):
+        """
+        BLE 通知数据回调
+
+        :param sender: 特征值对象
+        :param data: 接收到的数据
+        """
+        print("收到设备数据:", data)
+        print("十六进制:", data.hex())
 
 
 # 全局实例
