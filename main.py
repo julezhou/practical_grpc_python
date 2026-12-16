@@ -18,6 +18,8 @@ import logging
 import os
 import signal
 import sys
+import asyncio
+
 from pathlib import Path
 
 # ------------------------------------------------------------------
@@ -36,10 +38,7 @@ from main.config.logging_config import setup_logging
 setup_logging()
 
 import main.config.app_info as app_info
-from main.agent.agent_service import AgentService
-from main.bluetooth.manager import BluetoothManager
-from main.bluetooth.runtime import BluetoothRuntime
-from main.transport.mqtt_transport import MqttTransport
+from main.bluetooth.manager_ble import manager_ble
 
 logger = logging.getLogger(__name__)
 
@@ -47,40 +46,6 @@ logger = logging.getLogger(__name__)
 # =====================================================================
 # 模块装配
 # =====================================================================
-
-def build_bluetooth_runtime() -> tuple[BluetoothRuntime, BluetoothManager]:
-    """创建蓝牙管理器与事件循环运行时"""
-    manager = BluetoothManager(config=app_info.info)
-    runtime = BluetoothRuntime(manager=manager)
-    runtime.start()
-    logger.info("蓝牙运行时就绪")
-    return runtime, manager
-
-
-def build_mqtt_transport() -> MqttTransport:
-    """按配置创建 MQTT 传输层"""
-    state = app_info.info
-    return MqttTransport(
-        host=state.mqtt_host,
-        port=state.mqtt_port,
-        tenant_id=state.tenant_id,
-        agent_id=state.agent_id,
-        username=state.mqtt_username,
-        password=state.mqtt_password,
-        client_id=state.mqtt_client_id,
-        keepalive=state.mqtt_keepalive,
-        qos_up=state.mqtt_qos_up,
-        qos_down=state.mqtt_qos_down,
-        tls_enabled=state.mqtt_tls_enabled,
-        tls_ca_certs=state.mqtt_tls_ca_certs,
-        tls_certfile=state.mqtt_tls_certfile,
-        tls_keyfile=state.mqtt_tls_keyfile,
-        tls_insecure=state.mqtt_tls_insecure,
-        reconnect_enabled=state.mqtt_reconnect_enabled,
-        reconnect_delay=state.mqtt_reconnect_delay,
-        reconnect_delay_max=state.mqtt_reconnect_delay_max,
-        project_root=pro_info.info.project_root,
-    )
 
 
 # =====================================================================
@@ -123,54 +88,12 @@ def print_banner() -> None:
 # 主流程
 # =====================================================================
 
-def main() -> None:
+async def main() -> None:
     """进程主入口：装配模块并运行 Agent，直到收到中断信号"""
     print_banner()
 
-    # 蓝牙能力
-    runtime, manager = build_bluetooth_runtime()
-
-    # MQTT 传输
-    transport = build_mqtt_transport()
-
-    # Agent 业务编排
-    agent = AgentService(
-        app_state=app_info.info,
-        transport=transport,
-        runtime=runtime,
-        manager=manager,
-    )
-
-    # ------------------------------------------------------------------
-    # 信号处理：Ctrl+C / SIGTERM → 优雅停机
-    # ------------------------------------------------------------------
-    def _shutdown(signum, frame) -> None:
-        logger.info("收到停止信号 %s，准备退出", signum)
-        agent.stop()
-        try:
-            runtime.stop()
-        except Exception:
-            logger.exception("关闭蓝牙运行时失败")
-        sys.exit(0)
-
-    signal.signal(signal.SIGINT, _shutdown)
-    if hasattr(signal, "SIGTERM"):
-        signal.signal(signal.SIGTERM, _shutdown)
-
-    # 启动（阻塞直到 stop）
-    try:
-        agent.start()
-    except KeyboardInterrupt:
-        _shutdown(signal.SIGINT, None)
-    except Exception:
-        logger.exception("Agent 运行异常")
-        agent.stop()
-        try:
-            runtime.stop()
-        except Exception:
-            logger.exception("关闭蓝牙运行时失败")
-        raise SystemExit(1)
+    await manager_ble.discover_scan()
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

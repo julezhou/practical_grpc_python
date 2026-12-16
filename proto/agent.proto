@@ -203,7 +203,7 @@ message BluetoothAdapter {
 // 5. 蓝牙设备基础信息
 // ============================================================
 
-message BluetoothDevice {
+message AgeBleDevice {
   // Agent 范围内的设备标识
   // 不建议直接将 BLE MAC 地址作为全局永久 ID
   string device_id = 1;
@@ -219,18 +219,20 @@ message BluetoothDevice {
   optional sint32 tx_power = 6;
   // 广播中的 Service UUID
   repeated string service_uuids = 7;
+  // 广播中的 Local Name
+  optional string local_name = 8;
   // 厂商数据，Key 为 Bluetooth Company ID
-  map<uint32, bytes> manufacturer_data = 8;
+  map<uint32, bytes> manufacturer_data = 9;
   // Service Data，Key 为 Service UUID
-  map<string, bytes> service_data = 9;
+  map<string, bytes> service_data = 10;
   // 首次发现时间
-  google.protobuf.Timestamp first_seen_at = 10;
+  google.protobuf.Timestamp first_seen_at = 11;
   // 最近发现时间
-  google.protobuf.Timestamp last_seen_at = 11;
+  google.protobuf.Timestamp last_seen_at = 12;
   // 当前设备是否正在连接
-  bool connecting = 12;
+  bool connecting = 13;
   // 当前设备是否已经连接
-  bool connected = 13;
+  bool connected = 14;
 }
 
 enum DeviceAddressType {
@@ -498,11 +500,11 @@ message DeviceEvent {
 }
 
 message DeviceDiscoveredEvent {
-  BluetoothDevice device = 1;
+  AgeBleDevice device = 1;
 }
 
 message DeviceUpdatedEvent {
-  BluetoothDevice device = 1;
+  AgeBleDevice device = 1;
   // 发生变化的字段名称
   repeated string changed_fields = 2;
 }
