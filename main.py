@@ -40,6 +40,7 @@ setup_logging()
 import main.config.app_info as app_info
 from main.bluetooth.manager_ble import manager_ble
 from main.bluetooth.connect_ble import connect_ble
+from main.transport.mqtt_connect import MqttConnect
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,10 @@ logger = logging.getLogger(__name__)
 # =====================================================================
 # 模块装配
 # =====================================================================
-
+def setup_module() -> None:
+    """模块装配：初始化所有模块"""
+    mqtt_connect = MqttConnect()
+    mqtt_connect.connect()
 
 # =====================================================================
 # 启动横幅
@@ -92,7 +96,7 @@ def print_banner() -> None:
 async def main() -> None:
     """进程主入口：装配模块并运行 Agent，直到收到中断信号"""
     print_banner()
-
+    setup_module()
     await manager_ble.discover_scan()
     await connect_ble.connect_device("3C:4D:FB:63:2D:0F")
     await connect_ble.notify_data("3C:4D:FB:63:2D:0F", "0000ff32-0000-1000-8000-00805f9b34fb")

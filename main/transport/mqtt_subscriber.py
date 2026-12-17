@@ -1,0 +1,44 @@
+# mqtt 订阅模块
+import logging
+import paho.mqtt.client as mqtt
+import main.config.app_info as app_info
+
+logger = logging.getLogger(__name__)
+
+class MqttSubscriber:
+    def __init__(self, client, topic):
+        self.client = client
+        self.topic = topic
+
+    def subscribe(self):
+        """
+        订阅 Java -> Python 的消息
+        """
+
+        result, mid = self.client.subscribe(
+            self.topic,
+            qos=1
+        )
+
+        logger.info(
+            f"MQTT订阅请求: topic={self.topic}, "
+            f"result={result}, mid={mid}"
+        )
+
+    def on_message(self, msg):
+        """
+        处理 Java 下发的消息
+        """
+
+        try:
+            payload = msg.payload.decode("utf-8")
+            data = json.loads(payload)
+
+            logger.info(
+                f"收到Java消息: {data}"
+            )
+
+            # TODO: 在这里处理 Agent 任务
+
+        except Exception:
+            logger.exception("MQTT消息处理异常")

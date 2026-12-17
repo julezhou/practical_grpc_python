@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -41,7 +42,8 @@ class AppState:
     mqtt_port: int = int(config.get("mqtt.port", 1883))
     mqtt_username: str = config.get("mqtt.username", "")
     mqtt_password: str = config.get("mqtt.password", "")
-    mqtt_client_id: str = config.get("mqtt.client_id", "")
+    # mqtt_client_id: str = config.get("mqtt.client_id", "")
+    mqtt_client_id: str = str(uuid.uuid4())
     mqtt_keepalive: int = int(config.get("mqtt.keepalive", 60))
     mqtt_qos_up: int = int(config.get("mqtt.qos_up", 1))
     mqtt_qos_down: int = int(config.get("mqtt.qos_down", 1))
