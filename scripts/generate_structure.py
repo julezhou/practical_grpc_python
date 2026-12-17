@@ -10,7 +10,7 @@ IGNORE_FILES	指定忽略的文件
 # ==================== 配置区域 ====================
 
 # 生成的 Markdown 文件名称
-OUTPUT_FILE = "项目目录结构.md"
+OUTPUT_FILE = "../docs/项目目录结构.md"
 
 # 是否显示隐藏文件和文件夹
 SHOW_HIDDEN = True
@@ -155,7 +155,7 @@ def generate_markdown(root: Path):
 
 def main():
     # 以脚本所在目录作为扫描根目录
-    root = Path(__file__).resolve().parent
+    root = Path(__file__).resolve().parent.parent
 
     generate_markdown(root)
 

@@ -16,8 +16,6 @@ from __future__ import annotations
 
 import logging
 import os
-import signal
-import sys
 import asyncio
 
 from pathlib import Path
@@ -25,7 +23,7 @@ from pathlib import Path
 # ------------------------------------------------------------------
 # 1. 项目信息必须最先初始化（app_config 依赖 project_root 读 YAML）
 # ------------------------------------------------------------------
-import main.config.pro_info as pro_info
+import agent.config.pro_info as pro_info
 
 pro_info.info.project_root = Path(__file__).resolve().parent
 pro_info.info.run_env = os.getenv("APP_ENV", "dev")
@@ -33,14 +31,15 @@ pro_info.info.run_env = os.getenv("APP_ENV", "dev")
 # ------------------------------------------------------------------
 # 2. 日志（会连带加载 app_config / app_info）
 # ------------------------------------------------------------------
-from main.config.logging_config import setup_logging
+from agent.config.logging_config import setup_logging
 
 setup_logging()
 
-import main.config.app_info as app_info
-from main.bluetooth.manager_ble import manager_ble
-from main.bluetooth.connect_ble import connect_ble
-from main.transport.mqtt_connect import MqttConnect
+import agent.config.app_info as app_info
+from agent.bluetooth.manager_ble import manager_ble
+from agent.bluetooth.connect_ble import connect_ble
+from agent.transport.mqtt_connect import MqttConnect
+from agent.config.system_info import SystemInfo
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +95,8 @@ def print_banner() -> None:
 async def main() -> None:
     """进程主入口：装配模块并运行 Agent，直到收到中断信号"""
     print_banner()
+    system_info = SystemInfo()
+    print(system_info.system_info)
     setup_module()
     await manager_ble.discover_scan()
     await connect_ble.connect_device("3C:4D:FB:63:2D:0F")
@@ -104,4 +105,7 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("Agent 已停止")

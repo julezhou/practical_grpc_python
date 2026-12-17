@@ -10,7 +10,7 @@ class ProInfo:
 
     # ---------- project 基本信息 ----------
     # 项目所在根目录（main.py 启动时设置为 main.py 所在目录）
-    project_root: Union[str, Path] = Path(".")
+    project_root: Union[str, Path] = Path("")
     # 项目运行环境（dev / prod / ...，由环境变量 APP_ENV 决定）
     run_env: str = ""
 

@@ -1,11 +1,3 @@
-# =====================================================================
-# practical_grpc_python 依赖清单
-# ---------------------------------------------------------------------
-# 安装：./env_init.sh  或  pip install -r requirements.txt
-# 说明：Agent 与 Java 之间使用 MQTT + protobuf（agent.proto），不再依赖 gRPC 运行时。
-#       grpcio-tools 仅用于 compile.sh 编译 proto，属开发期工具。
-# =====================================================================
-
 # ---------- 协议序列化 ----------
 # protobuf 运行时：AgentMessage 编解码（与 proto/generated/agent_pb2.py 匹配）
 protobuf>=5.26,<8

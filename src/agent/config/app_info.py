@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from main.config.app_config import config
+from agent.config.app_config import config
 
 
 def _utc_now() -> datetime:
@@ -42,8 +42,7 @@ class AppState:
     mqtt_port: int = int(config.get("mqtt.port", 1883))
     mqtt_username: str = config.get("mqtt.username", "")
     mqtt_password: str = config.get("mqtt.password", "")
-    # mqtt_client_id: str = config.get("mqtt.client_id", "")
-    mqtt_client_id: str = str(uuid.uuid4())
+    mqtt_client_id: str = agent_id
     mqtt_keepalive: int = int(config.get("mqtt.keepalive", 60))
     mqtt_qos_up: int = int(config.get("mqtt.qos_up", 1))
     mqtt_qos_down: int = int(config.get("mqtt.qos_down", 1))

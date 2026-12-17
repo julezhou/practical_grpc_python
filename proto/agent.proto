@@ -67,21 +67,19 @@ message AgentHello {
   // Agent 软件版本
   string agent_version = 1;
   // 操作系统
-  AgentPlatform platform = 2;
+  string os_name = 2;
   // 操作系统版本
   string os_version = 3;
-  // CPU 架构
-  string architecture = 4;
+  // CPU 核心数
+  uint32 cpu_count = 4;
+  // 内存总大小，单位字节
+  uint64 memory_total = 5;
   // 主机名称
-  string hostname = 5;
+  string hostname = 6;
   // Python 版本
-  string python_version = 6;
-  // 支持的功能
-  repeated string capabilities = 7;
-  // 蓝牙适配器信息
-  repeated BluetoothAdapter adapters = 8;
+  string python_version = 7;
   // Agent 启动时间
-  google.protobuf.Timestamp started_at = 9;
+  google.protobuf.Timestamp started_at = 8;
 }
 
 message AgentWelcome {
@@ -111,21 +109,6 @@ message AutoConnectTarget {
   bool auto_subscribe_notifications = 3;
 }
 
-enum AgentPlatform {
-  // 未指定的操作系统
-  AGENT_PLATFORM_UNSPECIFIED = 0;
-  // Windows 操作系统
-  AGENT_PLATFORM_WINDOWS = 1;
-  // Linux 操作系统
-  AGENT_PLATFORM_LINUX = 2;
-  // macOS 操作系统
-  AGENT_PLATFORM_MACOS = 3;
-  // Android 操作系统
-  AGENT_PLATFORM_ANDROID = 4;
-  // 其他操作系统
-  AGENT_PLATFORM_OTHER = 5;
-}
-
 // ============================================================
 // 3. Agent 心跳和状态
 // ============================================================
@@ -137,8 +120,8 @@ message AgentHeartbeat {
   uint32 active_scan_count = 2;
   // 当前连接的蓝牙设备数量
   uint32 connected_device_count = 3;
-  // Agent 当前内存使用量，单位字节
-  uint64 memory_usage_bytes = 4;
+  // Agent 当前内存使用率
+  float memory_usage_percent = 4;
   // Agent 当前 CPU 使用率，0~100
   float cpu_usage_percent = 5;
 }

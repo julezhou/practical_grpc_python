@@ -4,11 +4,10 @@ import logging
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
 
-import main.config.app_info as app_info
-import main.config.user_info as user_info
+import agent.config.app_info as app_info
 
-from .mqtt_subscriber import MqttSubscriber
-from .mqtt_publisher import MqttPublisher
+from agent.transport.mqtt_subscriber import MqttSubscriber
+from agent.transport.mqtt_publisher import MqttPublisher
 
 logger = logging.getLogger(__name__)
 
@@ -24,15 +23,15 @@ class MqttConnect:
         self.password = app_info.info.mqtt_password
         self.keepalive = app_info.info.mqtt_keepalive
 
-        self.user_id = user_info.user_info.user_id
+        self.tenant_id = app_info.info.tenant_id
 
         # MQTT Topic
         self.up_topic = (
-            f"agent/{self.user_id}/{self.client_id}/up"
+            f"agent/{self.tenant_id}/{self.client_id}/up"
         )
 
         self.down_topic = (
-            f"agent/{self.user_id}/{self.client_id}/down"
+            f"agent/{self.tenant_id}/{self.client_id}/down"
         )
 
         self.client = None
@@ -40,7 +39,6 @@ class MqttConnect:
         self.mqtt_sub = None
 
     def connect(self):
-
         # 创建 MQTT 客户端
         self.client = mqtt.Client(
             callback_api_version=CallbackAPIVersion.VERSION2,

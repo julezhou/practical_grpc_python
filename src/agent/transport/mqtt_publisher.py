@@ -1,8 +1,7 @@
 # mqtt 发布模块
 import logging
 
-import paho.mqtt.client as mqtt
-import main.config.app_info as app_info
+import json
 
 logger = logging.getLogger(__name__)
 

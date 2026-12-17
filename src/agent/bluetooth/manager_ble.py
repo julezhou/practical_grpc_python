@@ -4,14 +4,13 @@
 # 2. 负责蓝牙设备的连接、断开、数据发送、数据接收
 import uuid
 
-import bleak
 import logging
 import asyncio
 
 from bleak import BleakScanner, BleakAdapter
 from bleak.backends.device import BLEDevice
 
-from proto.generated import agent_pb2
+from agent.proto import agent_pb2
 
 logger = logging.getLogger(__name__)
 

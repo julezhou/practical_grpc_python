@@ -9,8 +9,8 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
-import main.config.pro_info as pro_info
-import main.config.app_info as app_info
+import agent.config.pro_info as pro_info
+import agent.config.app_info as app_info
 
 _LOG_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 _DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
