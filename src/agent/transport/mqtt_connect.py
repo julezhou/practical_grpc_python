@@ -38,7 +38,8 @@ class MqttConnect:
         self.mqtt_push = None
         self.mqtt_sub = None
 
-    def connect(self):
+    def _build_client(self):
+        """创建并配置 MQTT 客户端（注册回调、认证、发布/订阅器）。"""
         # 创建 MQTT 客户端
         self.client = mqtt.Client(
             callback_api_version=CallbackAPIVersion.VERSION2,
@@ -67,21 +68,47 @@ class MqttConnect:
             self.down_topic
         )
 
+    def start(self):
+        """以非阻塞方式建立 MQTT 连接并启动网络循环。
+
+        使用 loop_start() 由 paho 后台线程维护网络 IO，
+        不阻塞调用方，便于与蓝牙服务编排在统一的异步生命周期中。
+
+        Returns:
+            创建好的 MQTT 客户端实例。
+        """
+        self._build_client()
+
         logger.info(
             f"正在连接 MQTT Broker: {self.host}:{self.port}"
         )
 
-        # 连接 MQTT Broker
+        # 连接 MQTT Broker（阻塞到 TCP 连接建立完成，随后立即返回）
         self.client.connect(
             host=self.host,
             port=self.port,
             keepalive=self.keepalive
         )
 
-        # 持续监听 MQTT 消息
-        self.client.loop_forever()
+        # 启动后台网络循环线程，持续监听 MQTT 消息
+        self.client.loop_start()
 
         return self.client
+
+    def stop(self):
+        """停止 MQTT 网络循环并断开连接，释放资源。"""
+        if self.client is None:
+            return
+
+        try:
+            # 断开连接（loop_stop 前断开，保证订阅状态正常清理）
+            self.client.disconnect()
+        except Exception:
+            logger.exception("MQTT 断开连接异常")
+        finally:
+            # 停止后台网络循环线程
+            self.client.loop_stop()
+            logger.info("MQTT 网络循环已停止")
 
     def on_connect(
             self,

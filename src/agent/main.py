@@ -4,9 +4,8 @@
 # 启动顺序：
 #   1. 初始化项目根目录 / 运行环境
 #   2. 加载配置与日志
-#   3. 创建蓝牙管理器 + 蓝牙事件循环
-#   4. 创建 MQTT 传输
-#   5. 启动 AgentService（Hello 握手 → 心跳 → 命令处理 → 事件上行）
+#   3. 创建 AgentApplication 应用门面（内部装配蓝牙 + MQTT 服务）
+#   4. 运行应用主循环，直到收到中断信号后优雅停机
 #
 # 总体架构：
 #   Web —— HTTP/WebSocket —— Java —— MQTT —— Python Agent（本进程）
@@ -14,10 +13,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
-import asyncio
-
+import signal
 from pathlib import Path
 
 # ------------------------------------------------------------------
@@ -36,34 +35,24 @@ from agent.config.logging_config import setup_logging
 setup_logging()
 
 import agent.config.app_info as app_info
-from agent.bluetooth.manager_ble import manager_ble
-from agent.bluetooth.connect_ble import connect_ble
-from agent.transport.mqtt_connect import MqttConnect
+from agent.core.application import application
 from agent.config.system_info import SystemInfo
 
 logger = logging.getLogger(__name__)
 
 
 # =====================================================================
-# 模块装配
-# =====================================================================
-def setup_module() -> None:
-    """模块装配：初始化所有模块"""
-    mqtt_connect = MqttConnect()
-    mqtt_connect.connect()
-
-# =====================================================================
 # 启动横幅
 # =====================================================================
 
 def color_bool(value: bool, info: object) -> str:
-    """ANSI 着色：True 绿色，False 红色"""
+    """ANSI 着色：True 绿色，False 红色。"""
     color = "\033[32m" if value else "\033[31m"
     return f"{color}{info}\033[0m"
 
 
 def print_banner() -> None:
-    """启动横幅：展示 Agent 身份与运行环境"""
+    """启动横幅：展示 Agent 身份与运行环境。"""
     header = "=" * 90
     logger.info(
         "\n\033[32m%s\033[0m\n"
@@ -89,23 +78,54 @@ def print_banner() -> None:
 
 
 # =====================================================================
+# 信号处理：优雅停机
+# =====================================================================
+
+def _install_signal_handlers(loop: asyncio.AbstractEventLoop) -> None:
+    """注册中断信号处理器，触发应用优雅停机。
+
+    Windows 上不支持 signal.SIGTERM，故仅注册 SIGINT。
+    """
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, _request_shutdown)
+        except (NotImplementedError, AttributeError, ValueError):
+            # 某些平台（如 Windows）不支持部分信号，忽略即可
+            logger.debug("当前平台不支持信号 %s 的处理", sig)
+
+
+def _request_shutdown() -> None:
+    """请求停机：通过取消主任务触发优雅停机流程。"""
+    logger.info("收到中断信号，正在触发优雅停机…")
+    for task in asyncio.all_tasks():
+        # 取消运行中的主任务，run() 的 finally 会负责 stop()
+        task.cancel()
+
+
+# =====================================================================
 # 主流程
 # =====================================================================
 
 async def main() -> None:
-    """进程主入口：装配模块并运行 Agent，直到收到中断信号"""
+    """进程主入口：打印横幅后运行应用，直到被中断。"""
     print_banner()
+
+    # 展示系统信息（AgentHello 相关的本机指标）
     system_info = SystemInfo()
-    print(system_info.system_info)
-    setup_module()
-    await manager_ble.discover_scan()
-    await connect_ble.connect_device("3C:4D:FB:63:2D:0F")
-    await connect_ble.notify_data("3C:4D:FB:63:2D:0F", "0000ff32-0000-1000-8000-00805f9b34fb")
-    await connect_ble.disconnect_device("3C:4D:FB:63:2D:0F")
+    logger.info("本机系统信息：%s", system_info.system_info)
+
+    # 注册信号处理器，实现 Ctrl+C 优雅停机
+    _install_signal_handlers(asyncio.get_running_loop())
+
+    # 运行应用门面：内部完成蓝牙 + MQTT 服务装配与启动
+    await application.run()
 
 
 if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
+        # 控制台 Ctrl+C（未安装信号处理器时兜底）
         logger.info("Agent 已停止")
+    except asyncio.CancelledError:
+        logger.info("Agent 主循环已取消，停机完成")

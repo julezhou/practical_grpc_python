@@ -21,20 +21,25 @@ class ManagerBle:
         self.scanner = None
         self.devices = {}
         self.connected_devices = {}
-        self.status = True
+        # 蓝牙适配器是否可用（True 表示可用）。字段名与 status() 方法区分，
+        # 避免属性与方法重名导致方法被覆盖。
+        self.available = True
 
     async def status(self) -> bool:
         """
-        获取蓝牙设备状态
-        :return: 蓝牙设备状态
+        探测蓝牙适配器是否可用。
+        通过一次短扫描（1 秒）探测适配器工作状态。
+
+        :return: True 表示适配器可用，False 表示不可用。
         """
         try:
-            self.status = True
-            devices = await BleakScanner.discover(
+            self.available = True
+            await BleakScanner.discover(
                 timeout=1,
             )
         except Exception as e:
-            logger.error(f"发现设备时出错: {e}")
+            logger.error("发现设备时出错: %s", e)
+            self.available = False
             return False
         return True
 
@@ -192,7 +197,7 @@ class ManagerBle:
         logger.info("开始扫描...")
         devices = dict()
         try:
-            self.status = True
+            self.available = True
             devices = await BleakScanner.discover(
                 timeout=timeout,
                 return_adv=True,
@@ -201,7 +206,7 @@ class ManagerBle:
             await self.get_connected_devices()
             logger.info("扫描结束")
         except Exception as e:
-            self.status = False
+            self.available = False
             logger.error(f"扫描时出错: {e}")
         logger.info("扫描结束")
 
@@ -223,10 +228,10 @@ class ManagerBle:
         logger.info("开始扫描...")
         await scanner.start()
         try:
-            self.status = True
+            self.available = True
             await asyncio.sleep(timeout)
         except Exception as e:
-            self.status = False
+            self.available = False
             logger.error(f"扫描时出错: {e}")
         finally:
             await scanner.stop()

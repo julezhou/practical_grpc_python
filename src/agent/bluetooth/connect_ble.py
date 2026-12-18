@@ -86,10 +86,13 @@ class ConnectBle:
             if device_info is None:
                 return False, f"设备 {address} 不存在"
 
-            # 检查设备对象类型
-            print("设备对象:", device_info)
-            print("设备对象类型:", type(device_info))
-            print("设备地址类型:", type(address))
+            # 记录设备对象信息，便于排查连接问题
+            logger.debug(
+                "待连接设备：%s | 类型：%s | 地址类型：%s",
+                device_info,
+                type(device_info).__name__,
+                type(address).__name__,
+            )
 
             # 检查是否已经连接
             existing_client = manager_ble.connected_devices.get(address)
@@ -171,8 +174,11 @@ class ConnectBle:
             # 读取特征值
             data = await client.read_gatt_char(uuid)
 
-            print("读取的数据:", data)
-            print("十六进制:", data.hex())
+            logger.debug(
+                "读取的数据：%s | 十六进制：%s",
+                data,
+                data.hex(),
+            )
 
             return True, data
 
@@ -205,8 +211,11 @@ class ConnectBle:
                 response=response
             )
 
-            print("写入的数据:", data)
-            print("十六进制:", data.hex())
+            logger.debug(
+                "写入的数据：%s | 十六进制：%s",
+                data,
+                data.hex(),
+            )
 
             return True, "数据写入成功"
 
@@ -276,8 +285,11 @@ class ConnectBle:
         :param sender: 特征值对象
         :param data: 接收到的数据
         """
-        print("收到设备数据:", data)
-        print("十六进制:", data.hex())
+        logger.info(
+            "收到设备数据：%s | 十六进制：%s",
+            data,
+            data.hex(),
+        )
 
 
 # 全局实例
