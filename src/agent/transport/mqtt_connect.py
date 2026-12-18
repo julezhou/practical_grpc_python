@@ -122,16 +122,16 @@ class MqttConnect:
 
         if reason_code.is_failure:
             logger.error(
-                f"MQTT连接失败: {reason_code}"
+                f"[MQTT连接失败]: {reason_code}"
             )
             return
 
         logger.info(
-            f"MQTT连接成功: {self.host}:{self.port}"
+            f"[MQTT连接成功]: {self.host}:{self.port}"
         )
 
         logger.info(
-            f"订阅Topic: {self.down_topic}"
+            f"[订阅Topic]: {self.down_topic}"
         )
 
         # Python订阅 Java -> Python 的消息
@@ -141,9 +141,8 @@ class MqttConnect:
         """MQTT消息接收回调"""
 
         logger.info(
-            f"收到MQTT消息: "
-            f"topic={msg.topic}, "
-            f"payload={msg.payload.decode('utf-8', errors='replace')}"
+            f"[收到MQTT消息]: "
+            f"topic={msg.topic}"
         )
 
         # 将消息交给 Subscriber 处理
@@ -160,5 +159,5 @@ class MqttConnect:
         """MQTT断开连接回调"""
 
         logger.warning(
-            f"MQTT连接断开: {reason_code}"
+            f"[MQTT连接断开]: {reason_code}"
         )

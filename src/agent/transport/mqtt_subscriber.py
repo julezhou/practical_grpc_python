@@ -1,10 +1,13 @@
 # mqtt 订阅模块
 import logging
-
 import json
+
+from paho.mqtt.client import MQTTMessage
+
 from agent.protocol.handle_message import handle as handle_message
 
 logger = logging.getLogger(__name__)
+
 
 class MqttSubscriber:
     def __init__(self, client, topic):
@@ -22,22 +25,25 @@ class MqttSubscriber:
         )
 
         logger.info(
-            f"MQTT订阅请求: topic={self.topic}, "
+            f"[MQTT订阅请求]: topic={self.topic}, "
             f"result={result}, mid={mid}"
         )
 
-    def on_message(self, msg):
+    def on_message(self, msg: MQTTMessage):
         """
         处理 Java 下发的消息
         """
 
         try:
-            payload = msg.payload.decode("utf-8")
-            data = json.loads(payload)
+            try:
+                payload = msg.payload.decode("utf-8")
+                data = json.loads(payload)
 
-            logger.info(
-                f"收到Java消息: {data}"
-            )
+                logger.info(
+                    f"[收到Java消息]: {data}"
+                )
+            except Exception:
+                pass
             handle_message.message(msg.payload)
 
         except Exception:
