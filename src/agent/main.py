@@ -112,7 +112,7 @@ async def main() -> None:
 
     # 展示系统信息（AgentHello 相关的本机指标）
     system_info = SystemInfo()
-    logger.info("本机系统信息：%s", system_info.system_info)
+    logger.info("\n本机系统信息：\n%s", system_info.system_info)
 
     # 注册信号处理器，实现 Ctrl+C 优雅停机
     _install_signal_handlers(asyncio.get_running_loop())

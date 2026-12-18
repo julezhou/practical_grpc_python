@@ -90,6 +90,7 @@ for proto in "${PROTO_FILES[@]}"; do
         "$PYTHON" -m grpc_tools.protoc \
             -I . \
             --python_out="$GENERATED_DIR" \
+            --pyi_out="$GENERATED_DIR" \
             "$name"
     ); then
 

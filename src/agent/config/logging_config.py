@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import colorlog
 import re
 import sys
 from logging.handlers import RotatingFileHandler
@@ -78,7 +79,17 @@ def setup_logging() -> None:
     level = _get_level(app_info.info.log_level)
     root.setLevel(level)
 
-    formatter = logging.Formatter(_LOG_FORMAT, datefmt=_DATE_FORMAT)
+    # formatter = logging.Formatter(_LOG_FORMAT, datefmt=_DATE_FORMAT)
+    formatter = colorlog.ColoredFormatter(
+        "%(log_color)s" + _LOG_FORMAT,
+        log_colors={
+            'DEBUG':    'cyan',
+            'INFO':     'green',
+            'WARNING':  'yellow',
+            'ERROR':    'red',
+            'CRITICAL': 'bold_red',
+        }
+    )
 
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(level)

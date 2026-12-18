@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+import psutil
+
 from agent.config.app_config import config
 
 
@@ -36,6 +38,9 @@ class AppState:
     agent_debug: bool = bool(config.get("app.debug", False))
     tenant_id: str = config.get("app.tenant_id", "default-tenant")
     agent_id: str = config.get("app.agent_id", "agent-local-001")
+    started_at = datetime.fromtimestamp(
+        psutil.boot_time(), tz=timezone.utc
+    )
 
     # ---------- MQTT 配置 ----------
     mqtt_host: str = config.get("mqtt.host", "127.0.0.1")

@@ -21,3 +21,5 @@ psutil>=5.9
 # ---------- 开发期工具 ----------
 # 提供 grpc_tools.protoc，compile.sh 用于生成 proto/generated/agent_pb2.py
 grpcio-tools>=1.62
+
+colorlog>=6.0

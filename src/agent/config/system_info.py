@@ -5,11 +5,16 @@ import datetime
 import socket
 
 import agent.config.app_info as app_info
-from agent.proto import agent_pb2
+import agent.protocol.agent_message as agent_message
+from agent.proto.agent_pb2 import AgentHello
 
 
 def get_system_info():
-    hello = agent_pb2.AgentHello()
+    """
+    获取系统信息
+    :return: 系统信息
+    """
+    hello = AgentHello()
     hello.agent_version = app_info.info.agent_version
     hello.os_name = platform.system()
     hello.os_version = platform.version()
@@ -17,9 +22,12 @@ def get_system_info():
     hello.memory_total = psutil.virtual_memory().total
     hello.hostname = socket.gethostname()
     hello.python_version = platform.python_version()
-    hello.started_at = datetime.datetime.fromtimestamp(psutil.boot_time())
+    # 带时区
+    hello.started_at = app_info.info.started_at
 
-    return hello
+    a_message = agent_message.build_base()
+    a_message.hello.CopyFrom(hello)
+    return a_message
 
 
 class SystemInfo:

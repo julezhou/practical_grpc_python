@@ -2,6 +2,7 @@
 import logging
 
 import json
+from agent.protocol.handle_message import handle as handle_message
 
 logger = logging.getLogger(__name__)
 
@@ -37,8 +38,7 @@ class MqttSubscriber:
             logger.info(
                 f"收到Java消息: {data}"
             )
-
-            # TODO: 在这里处理 Agent 任务
+            handle_message.message(msg.payload)
 
         except Exception:
             logger.exception("MQTT消息处理异常")

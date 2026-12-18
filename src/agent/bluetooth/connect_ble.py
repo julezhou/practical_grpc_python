@@ -3,7 +3,7 @@ import logging
 import asyncio
 
 from bleak import BleakClient
-from .manager_ble import manager_ble
+from agent.bluetooth.manager_ble import manager_ble
 
 logger = logging.getLogger(__name__)
 
