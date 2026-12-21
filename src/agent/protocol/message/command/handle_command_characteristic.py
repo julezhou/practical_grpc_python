@@ -1,4 +1,4 @@
-# 命令-扫描处理模块
+# 命令-读写处理模块
 import logging
 
 from agent.proto.agent_pb2 import ReadCharacteristicCommand, WriteCharacteristicCommand

@@ -11,7 +11,7 @@ class WelcomeHandler:
 
     def welcome(self, message: AgentMessage):
         welcome = message.welcome
-        logger.info(f"Received welcome message: {welcome}")
+        logger.info(f"\n{'=' * 50}\n收到欢迎信息\n: {welcome}\n{'=' * 50}")
 
 
 handle = WelcomeHandler()

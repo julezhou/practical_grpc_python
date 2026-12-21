@@ -1,4 +1,4 @@
-# 命令-扫描处理模块
+# 命令-通知处理模块
 import logging
 
 from agent.proto.agent_pb2 import StartNotifyCommand, StopNotifyCommand
