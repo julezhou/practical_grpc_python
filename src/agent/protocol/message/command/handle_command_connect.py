@@ -25,6 +25,7 @@ from proto.agent_pb2 import (
 )
 
 from agent.bluetooth.connect_ble import connect_ble
+from agent.bluetooth.mac_utils import format_mac, normalize_mac
 from agent.bluetooth.manager_ble import manager_ble
 from agent.transport.mqtt_sender import sender
 
@@ -36,12 +37,17 @@ class CommandConnectHandler:
 
     async def connect_device(self, message: ConnectDeviceCommand):
         """连接指定设备，返回 (result_field, result_body) 供上层回执。"""
-        address = message.device_id
-        if not address:
-            raise ValueError("device_id 不能为空")
+        raw_address = message.device_id
+        if not normalize_mac(raw_address):
+            raise ValueError(
+                f"device_id 必须是 BLE MAC 地址，当前收到：{raw_address}"
+                "（若来自预设设备请先在设备管理中绑定 MAC）"
+            )
+        address = format_mac(raw_address)
 
         # 若设备尚未在扫描池中，先做一次扫描定位
-        if address.lower() not in {a.lower() for a in manager_ble.devices}:
+        known = {normalize_mac(a) for a in manager_ble.devices}
+        if normalize_mac(address) not in known:
             logger.info("设备 %s 不在扫描池，先发起定位扫描", address)
             await manager_ble.discover_scan(timeout=5)
 
@@ -69,9 +75,10 @@ class CommandConnectHandler:
 
     async def disconnect_device(self, message: DisconnectDeviceCommand):
         """断开指定设备，返回 (result_field, result_body) 供上层回执。"""
-        address = message.device_id
-        if not address:
-            raise ValueError("device_id 不能为空")
+        raw_address = message.device_id
+        if not normalize_mac(raw_address):
+            raise ValueError(f"device_id 必须是 BLE MAC 地址，当前收到：{raw_address}")
+        address = format_mac(raw_address)
 
         ok, detail = await connect_ble.disconnect_device(address)
         if not ok:

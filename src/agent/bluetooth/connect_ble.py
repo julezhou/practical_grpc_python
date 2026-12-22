@@ -3,6 +3,8 @@ import logging
 import asyncio
 
 from bleak import BleakClient
+
+from agent.bluetooth.mac_utils import format_mac, normalize_mac
 from agent.bluetooth.manager_ble import manager_ble
 
 logger = logging.getLogger(__name__)
@@ -17,17 +19,21 @@ class ConnectBle:
         pass
 
     def _get_client(self, address: str):
-        """
-        获取已经连接的客户端
-        """
-        client = manager_ble.connected_devices.get(address)
+        """获取已经连接的客户端（按标准化 MAC 匹配，附带诊断信息）。"""
+        mac = format_mac(address)
+        client = manager_ble.connected_devices.get(mac)
 
         if client is None:
-            raise RuntimeError(f"设备 {address} 没有连接")
+            # 列出当前实际已连接的设备，便于快速判断是地址写错还是尚未连接
+            connected = ", ".join(sorted(manager_ble.connected_devices)) or "无"
+            raise RuntimeError(
+                f"设备 {address} 没有连接（当前已连接：{connected}）；"
+                "请确认已发送 connect_device 命令，且 device_id 使用 BLE MAC 地址而非预设设备主键"
+            )
 
         if not client.is_connected:
-            manager_ble.connected_devices.pop(address, None)
-            raise RuntimeError(f"设备 {address} 当前未连接")
+            manager_ble.connected_devices.pop(mac, None)
+            raise RuntimeError(f"设备 {mac} 当前未连接")
 
         return client
 
@@ -78,12 +84,27 @@ class ConnectBle:
         """
         client = None
 
+        # 标准化 MAC，保证连接池键与读写命令传入的地址写法无关
+        mac = format_mac(address)
+        compact = normalize_mac(address)
+
         try:
-            # 获取扫描到的设备对象
-            device_info = manager_ble.devices.get(address)
+            if not compact:
+                return False, f"设备标识 {address} 不是有效的 BLE MAC 地址"
+
+            # 获取扫描到的设备对象；若键写法不同，则按归一化地址在扫描池中匹配
+            device_info = manager_ble.devices.get(mac)
+            if device_info is None:
+                device_info = next(
+                    (
+                        dev for key, dev in manager_ble.devices.items()
+                        if normalize_mac(key) == compact
+                    ),
+                    None,
+                )
 
             if device_info is None:
-                return False, f"设备 {address} 不存在"
+                return False, f"扫描池中未找到设备 {mac}，请先执行蓝牙扫描"
 
             # 记录设备对象信息，便于排查连接问题
             logger.debug(
@@ -94,13 +115,13 @@ class ConnectBle:
             )
 
             # 检查是否已经连接
-            existing_client = manager_ble.connected_devices.get(address)
+            existing_client = manager_ble.connected_devices.get(mac)
 
             if existing_client is not None:
                 if existing_client.is_connected:
-                    return True, f"设备 {address} 已连接"
+                    return True, f"设备 {mac} 已连接"
 
-                manager_ble.connected_devices.pop(address, None)
+                manager_ble.connected_devices.pop(mac, None)
 
             # 使用扫描得到的 BLEDevice 对象创建客户端
             client = BleakClient(device_info)
@@ -109,20 +130,20 @@ class ConnectBle:
             await client.connect()
 
             if not client.is_connected:
-                return False, f"设备 {address} 连接失败"
+                return False, f"设备 {mac} 连接失败"
 
-            # 保存客户端实例
-            manager_ble.connected_devices[address] = client
+            # 保存客户端实例（统一使用标准化 MAC 作为键）
+            manager_ble.connected_devices[mac] = client
 
-            logger.info(f"设备 {address} 连接成功")
+            logger.info(f"设备 {mac} 连接成功")
 
-            return True, f"设备 {address} 连接成功"
+            return True, f"设备 {mac} 连接成功"
 
         except Exception as e:
-            logger.exception(f"连接设备 {address} 失败")
+            logger.exception(f"连接设备 {mac} 失败")
 
             # 清理连接记录
-            manager_ble.connected_devices.pop(address, None)
+            manager_ble.connected_devices.pop(mac, None)
 
             # 清理可能残留的连接
             if client is not None and client.is_connected:
@@ -136,24 +157,26 @@ class ConnectBle:
         :param address: BLE 设备地址
         :return: (是否成功, 消息)
         """
+        mac = format_mac(address)
+
         try:
-            client = manager_ble.connected_devices.get(address)
+            client = manager_ble.connected_devices.get(mac)
 
             if client is None:
-                return False, f"设备 {address} 不存在连接记录"
+                return False, f"设备 {mac} 不存在连接记录"
 
             if client.is_connected:
                 await client.disconnect()
 
             # 删除连接记录
-            manager_ble.connected_devices.pop(address, None)
+            manager_ble.connected_devices.pop(mac, None)
 
             if client.is_connected:
-                return False, f"设备 {address} 断开失败"
+                return False, f"设备 {mac} 断开失败"
 
-            logger.info(f"设备 {address} 已断开连接")
+            logger.info(f"设备 {mac} 已断开连接")
 
-            return True, f"设备 {address} 已断开连接"
+            return True, f"设备 {mac} 已断开连接"
 
         except Exception as e:
             logger.exception(f"断开设备 {address} 失败")
