@@ -1,6 +1,6 @@
 # 处理设备事件
 import logging
-from agent.proto.agent_pb2 import AgentMessage
+from proto.agent_pb2 import AgentMessage
 
 logger = logging.getLogger(__name__)
 

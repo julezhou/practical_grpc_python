@@ -2,7 +2,7 @@
 import uuid
 
 import agent.config.app_info as app_info
-from agent.proto.agent_pb2 import AgentMessage
+from proto.agent_pb2 import AgentMessage
 from datetime import datetime, timezone
 
 

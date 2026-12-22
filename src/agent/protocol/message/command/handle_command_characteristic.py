@@ -1,7 +1,7 @@
 # 命令-读写处理模块
 import logging
 
-from agent.proto.agent_pb2 import ReadCharacteristicCommand, WriteCharacteristicCommand
+from proto.agent_pb2 import ReadCharacteristicCommand, WriteCharacteristicCommand
 
 logger = logging.getLogger(__name__)
 

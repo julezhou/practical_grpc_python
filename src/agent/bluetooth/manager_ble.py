@@ -10,7 +10,7 @@ import asyncio
 from bleak import BleakScanner, BleakAdapter
 from bleak.backends.device import BLEDevice
 
-from agent.proto import agent_pb2
+from proto import agent_pb2
 
 logger = logging.getLogger(__name__)
 

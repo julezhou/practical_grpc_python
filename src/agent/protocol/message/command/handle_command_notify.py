@@ -1,7 +1,7 @@
 # 命令-通知处理模块
 import logging
 
-from agent.proto.agent_pb2 import StartNotifyCommand, StopNotifyCommand
+from proto.agent_pb2 import StartNotifyCommand, StopNotifyCommand
 
 logger = logging.getLogger(__name__)
 

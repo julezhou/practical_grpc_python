@@ -10,7 +10,7 @@ app_config.py —— 项目配置加载管理器
     5. 支持配置重新加载
 
 配置目录：
-    agent/resources/config/
+    resources/config/
 """
 
 import copy
@@ -46,10 +46,10 @@ class Config:
         # src/agent/config/app_config.py
         #
         # 配置文件:
-        # src/agent/resources/config/
+        # src/resources/config/
 
         self.config_dir = (
-                Path(__file__).resolve().parent.parent
+                Path(__file__).resolve().parent.parent.parent
                 / "resources"
                 / "config"
         )

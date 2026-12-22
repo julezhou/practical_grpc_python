@@ -1,12 +1,11 @@
 # 系统信息配置
 import platform
 import psutil
-import datetime
 import socket
 
 import agent.config.app_info as app_info
 import agent.protocol.agent_message as agent_message
-from agent.proto.agent_pb2 import AgentHello
+from proto.agent_pb2 import AgentHello
 
 
 def get_system_info():

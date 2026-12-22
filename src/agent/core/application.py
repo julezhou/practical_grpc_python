@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Optional
 
 from agent.bluetooth.manager_ble import ManagerBle
 from agent.bluetooth.connect_ble import ConnectBle

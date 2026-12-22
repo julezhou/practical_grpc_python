@@ -2,7 +2,7 @@
 import logging
 from datetime import timezone
 
-from agent.proto.agent_pb2 import AgentMessage
+from proto.agent_pb2 import AgentMessage
 from google.protobuf.timestamp_pb2 import Timestamp
 from agent.protocol.message.command.handle_command_scan import handle as scan_handle
 from agent.protocol.message.command.handle_command_connect import handle as connect_handle

@@ -1,7 +1,7 @@
 # 命令-扫描处理模块
 import logging
 
-from agent.proto.agent_pb2 import StartScanCommand, StopScanCommand
+from proto.agent_pb2 import StartScanCommand, StopScanCommand
 
 logger = logging.getLogger(__name__)
 

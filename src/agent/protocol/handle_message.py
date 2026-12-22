@@ -1,6 +1,6 @@
 # 处理消息
 import logging
-from agent.proto.agent_pb2 import AgentMessage
+from proto.agent_pb2 import AgentMessage
 from agent.protocol.message.handle_welcome import handle as handle_welcome
 from agent.protocol.message.handle_heartbeat import handle as handle_heartbeat
 from agent.protocol.message.handle_command import handle as handle_command

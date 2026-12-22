@@ -1,7 +1,7 @@
 # 命令-连接处理模块
 import logging
 
-from agent.proto.agent_pb2 import ConnectDeviceCommand, DisconnectDeviceCommand
+from proto.agent_pb2 import ConnectDeviceCommand, DisconnectDeviceCommand
 
 logger = logging.getLogger(__name__)
 

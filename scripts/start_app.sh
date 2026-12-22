@@ -107,8 +107,8 @@ echo "[信息] Python 模块搜索路径：$ROOT_DIR/src"
 
 # ---------- 6. 检查启动入口 ----------
 
-MAIN_MODULE="agent.main"
-MAIN_FILE="$ROOT_DIR/src/agent/main.py"
+MAIN_MODULE="main"
+MAIN_FILE="$ROOT_DIR/src/main.py"
 
 if [[ ! -f "$MAIN_FILE" ]]; then
     echo "[错误] 未找到启动入口：$MAIN_FILE"
@@ -119,7 +119,7 @@ echo "[成功] 启动入口检查通过。"
 
 # ---------- 7. 检查配置文件 ----------
 
-CONFIG_DIR="$ROOT_DIR/src/agent/resources/config"
+CONFIG_DIR="$ROOT_DIR/src/resources/config"
 
 BASE_CONFIG="$CONFIG_DIR/config.yaml"
 ENV_CONFIG="$CONFIG_DIR/config.${APP_ENV}.yaml"
