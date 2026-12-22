@@ -20,13 +20,6 @@ class AgentRunState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     AGENT_RUN_STATE_STOPPING: _ClassVar[AgentRunState]
     AGENT_RUN_STATE_ERROR: _ClassVar[AgentRunState]
 
-class DeviceAddressType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
-    __slots__ = ()
-    DEVICE_ADDRESS_TYPE_UNSPECIFIED: _ClassVar[DeviceAddressType]
-    DEVICE_ADDRESS_TYPE_PUBLIC: _ClassVar[DeviceAddressType]
-    DEVICE_ADDRESS_TYPE_RANDOM: _ClassVar[DeviceAddressType]
-    DEVICE_ADDRESS_TYPE_UNKNOWN: _ClassVar[DeviceAddressType]
-
 class CommandAckStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     COMMAND_ACK_STATUS_UNSPECIFIED: _ClassVar[CommandAckStatus]
@@ -80,10 +73,6 @@ AGENT_RUN_STATE_RUNNING: AgentRunState
 AGENT_RUN_STATE_BUSY: AgentRunState
 AGENT_RUN_STATE_STOPPING: AgentRunState
 AGENT_RUN_STATE_ERROR: AgentRunState
-DEVICE_ADDRESS_TYPE_UNSPECIFIED: DeviceAddressType
-DEVICE_ADDRESS_TYPE_PUBLIC: DeviceAddressType
-DEVICE_ADDRESS_TYPE_RANDOM: DeviceAddressType
-DEVICE_ADDRESS_TYPE_UNKNOWN: DeviceAddressType
 COMMAND_ACK_STATUS_UNSPECIFIED: CommandAckStatus
 COMMAND_ACK_STATUS_RECEIVED: CommandAckStatus
 COMMAND_ACK_STATUS_ACCEPTED: CommandAckStatus
@@ -262,7 +251,7 @@ class BluetoothAdapter(_message.Message):
     def __init__(self, adapter_id: _Optional[str] = ..., name: _Optional[str] = ..., available: _Optional[bool] = ..., powered: _Optional[bool] = ..., address: _Optional[str] = ...) -> None: ...
 
 class AgeBleDevice(_message.Message):
-    __slots__ = ("device_id", "address", "address_type", "name", "rssi", "tx_power", "service_uuids", "local_name", "manufacturer_data", "service_data", "first_seen_at", "last_seen_at", "connecting", "connected")
+    __slots__ = ("device_id", "address", "name", "rssi", "tx_power", "service_uuids", "local_name", "manufacturer_data", "service_data", "first_seen_at", "last_seen_at", "connecting", "connected")
     class ManufacturerDataEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -279,7 +268,6 @@ class AgeBleDevice(_message.Message):
         def __init__(self, key: _Optional[str] = ..., value: _Optional[bytes] = ...) -> None: ...
     DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
     ADDRESS_FIELD_NUMBER: _ClassVar[int]
-    ADDRESS_TYPE_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     RSSI_FIELD_NUMBER: _ClassVar[int]
     TX_POWER_FIELD_NUMBER: _ClassVar[int]
@@ -293,7 +281,6 @@ class AgeBleDevice(_message.Message):
     CONNECTED_FIELD_NUMBER: _ClassVar[int]
     device_id: str
     address: str
-    address_type: DeviceAddressType
     name: str
     rssi: int
     tx_power: int
@@ -305,7 +292,7 @@ class AgeBleDevice(_message.Message):
     last_seen_at: _timestamp_pb2.Timestamp
     connecting: bool
     connected: bool
-    def __init__(self, device_id: _Optional[str] = ..., address: _Optional[str] = ..., address_type: _Optional[_Union[DeviceAddressType, str]] = ..., name: _Optional[str] = ..., rssi: _Optional[int] = ..., tx_power: _Optional[int] = ..., service_uuids: _Optional[_Iterable[str]] = ..., local_name: _Optional[str] = ..., manufacturer_data: _Optional[_Mapping[int, bytes]] = ..., service_data: _Optional[_Mapping[str, bytes]] = ..., first_seen_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., last_seen_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., connecting: _Optional[bool] = ..., connected: _Optional[bool] = ...) -> None: ...
+    def __init__(self, device_id: _Optional[str] = ..., address: _Optional[str] = ..., name: _Optional[str] = ..., rssi: _Optional[int] = ..., tx_power: _Optional[int] = ..., service_uuids: _Optional[_Iterable[str]] = ..., local_name: _Optional[str] = ..., manufacturer_data: _Optional[_Mapping[int, bytes]] = ..., service_data: _Optional[_Mapping[str, bytes]] = ..., first_seen_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., last_seen_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., connecting: _Optional[bool] = ..., connected: _Optional[bool] = ...) -> None: ...
 
 class StartScanCommand(_message.Message):
     __slots__ = ("scan_id", "duration_seconds", "service_uuids", "name_prefix", "target_mac", "auto_connect")

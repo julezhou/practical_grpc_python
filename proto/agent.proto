@@ -189,44 +189,31 @@ message BluetoothAdapter {
 message AgeBleDevice {
   // Agent 范围内的设备标识
   // 不建议直接将 BLE MAC 地址作为全局永久 ID
-  string device_id = 1;
+  optional string device_id = 1;
   // BLE 地址
   string address = 2;
-  // 地址类型
-  DeviceAddressType address_type = 3;
   // 设备名称
-  string name = 4;
+  optional string name = 3;
   // 信号强度，单位 dBm
-  sint32 rssi = 5;
+  optional sint32 rssi = 4;
   // 广播 TX Power
-  optional sint32 tx_power = 6;
+  optional sint32 tx_power = 5;
   // 广播中的 Service UUID
-  repeated string service_uuids = 7;
+  repeated string service_uuids = 6;
   // 广播中的 Local Name
-  optional string local_name = 8;
+  optional string local_name = 7;
   // 厂商数据，Key 为 Bluetooth Company ID
-  map<uint32, bytes> manufacturer_data = 9;
+  map<uint32, bytes> manufacturer_data = 8;
   // Service Data，Key 为 Service UUID
-  map<string, bytes> service_data = 10;
+  map<string, bytes> service_data = 9;
   // 首次发现时间
-  google.protobuf.Timestamp first_seen_at = 11;
+  google.protobuf.Timestamp first_seen_at = 10;
   // 最近发现时间
-  google.protobuf.Timestamp last_seen_at = 12;
+  google.protobuf.Timestamp last_seen_at = 11;
   // 当前设备是否正在连接
-  bool connecting = 13;
+  bool connecting = 12;
   // 当前设备是否已经连接
-  bool connected = 14;
-}
-
-enum DeviceAddressType {
-  // 未指定的地址类型
-  DEVICE_ADDRESS_TYPE_UNSPECIFIED = 0;
-  // 公有地址类型
-  DEVICE_ADDRESS_TYPE_PUBLIC = 1;
-  // 随机地址类型
-  DEVICE_ADDRESS_TYPE_RANDOM = 2;
-  // 未知地址类型
-  DEVICE_ADDRESS_TYPE_UNKNOWN = 3;
+  bool connected = 13;
 }
 
 // ============================================================
