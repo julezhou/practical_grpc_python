@@ -521,34 +521,24 @@ class ScanFailedEvent(_message.Message):
     def __init__(self, error: _Optional[_Union[ErrorInfo, _Mapping]] = ..., failed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class DeviceEvent(_message.Message):
-    __slots__ = ("scan_id", "discovered", "updated", "connected", "disconnected", "notification")
+    __slots__ = ("scan_id", "devices", "connected", "disconnected", "notification")
     SCAN_ID_FIELD_NUMBER: _ClassVar[int]
-    DISCOVERED_FIELD_NUMBER: _ClassVar[int]
-    UPDATED_FIELD_NUMBER: _ClassVar[int]
+    DEVICES_FIELD_NUMBER: _ClassVar[int]
     CONNECTED_FIELD_NUMBER: _ClassVar[int]
     DISCONNECTED_FIELD_NUMBER: _ClassVar[int]
     NOTIFICATION_FIELD_NUMBER: _ClassVar[int]
     scan_id: str
-    discovered: DeviceDiscoveredEvent
-    updated: DeviceUpdatedEvent
+    devices: DeviceDiscoveredEvent
     connected: DeviceConnectedEvent
     disconnected: DeviceDisconnectedEvent
     notification: DeviceNotificationEvent
-    def __init__(self, scan_id: _Optional[str] = ..., discovered: _Optional[_Union[DeviceDiscoveredEvent, _Mapping]] = ..., updated: _Optional[_Union[DeviceUpdatedEvent, _Mapping]] = ..., connected: _Optional[_Union[DeviceConnectedEvent, _Mapping]] = ..., disconnected: _Optional[_Union[DeviceDisconnectedEvent, _Mapping]] = ..., notification: _Optional[_Union[DeviceNotificationEvent, _Mapping]] = ...) -> None: ...
+    def __init__(self, scan_id: _Optional[str] = ..., devices: _Optional[_Union[DeviceDiscoveredEvent, _Mapping]] = ..., connected: _Optional[_Union[DeviceConnectedEvent, _Mapping]] = ..., disconnected: _Optional[_Union[DeviceDisconnectedEvent, _Mapping]] = ..., notification: _Optional[_Union[DeviceNotificationEvent, _Mapping]] = ...) -> None: ...
 
 class DeviceDiscoveredEvent(_message.Message):
-    __slots__ = ("device",)
-    DEVICE_FIELD_NUMBER: _ClassVar[int]
-    device: AgeBleDevice
-    def __init__(self, device: _Optional[_Union[AgeBleDevice, _Mapping]] = ...) -> None: ...
-
-class DeviceUpdatedEvent(_message.Message):
-    __slots__ = ("device", "changed_fields")
-    DEVICE_FIELD_NUMBER: _ClassVar[int]
-    CHANGED_FIELDS_FIELD_NUMBER: _ClassVar[int]
-    device: AgeBleDevice
-    changed_fields: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, device: _Optional[_Union[AgeBleDevice, _Mapping]] = ..., changed_fields: _Optional[_Iterable[str]] = ...) -> None: ...
+    __slots__ = ("devices",)
+    DEVICES_FIELD_NUMBER: _ClassVar[int]
+    devices: _containers.RepeatedCompositeFieldContainer[AgeBleDevice]
+    def __init__(self, devices: _Optional[_Iterable[_Union[AgeBleDevice, _Mapping]]] = ...) -> None: ...
 
 class DeviceConnectedEvent(_message.Message):
     __slots__ = ("device_id", "connected_at")

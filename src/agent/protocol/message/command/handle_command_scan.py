@@ -6,18 +6,24 @@
 #   2. stop_scan ：停止指定的扫描任务；
 #   3. scan_ack  ：输出扫描回执日志，并构造已发现设备的 protobuf 列表。
 #
+# 数据结构约定（与 manager_ble 保持一致）：
+#   - manager_ble.devices        : dict[str, BLEDevice]
+#     （connect_ble 直接取 BLEDevice 创建 BleakClient，因此不能改成元组）
+#   - manager_ble.advertisements : dict[str, AdvertisementData]
+#     （bleak 3.x 中 rssi / service_uuids / tx_power / manufacturer_data
+#      等广播信息都在 AdvertisementData 上，BLEDevice 仅有 address/name/details）
+#
 # 关键说明（为什么 scan_ack 不能带 yield）：
 #   函数中只要出现 yield，就会被 Python 编译为「生成器函数」。
 #   此时 self.scan_ack(...) 仅创建一个尚未启动的生成器对象，函数体
 #   一行都不会执行，logger.info 自然不会打印，且不会产生任何警告。
-#   若要调用即执行，scan_ack 必须是普通函数（用 list 收集结果返回）。
 # =====================================================================
 
 from __future__ import annotations
 
 import logging
 
-from proto.agent_pb2 import AgeBleDevice, StartScanCommand, StopScanCommand
+from proto.agent_pb2 import AgeBleDevice, StartScanCommand, StopScanCommand, DeviceDiscoveredEvent, DeviceEvent
 from agent.bluetooth.manager_ble import manager_ble
 
 logger = logging.getLogger(__name__)
@@ -54,47 +60,58 @@ class CommandScanHandler:
         """停止指定扫描任务。"""
         logger.info("Stopping scan... scan_id=%s", message.scan_id)
 
-    def scan_ack(self, scan_id: str) -> list[AgeBleDevice]:
+    def scan_ack(self, scan_id: str) -> DeviceEvent:
         """输出扫描回执日志，并构造已发现设备的 protobuf 列表。
 
-        注意：本方法必须保持为普通函数，不可出现 yield，
-        否则调用时只会得到未启动的生成器对象，日志不会打印。
+        从 manager_ble.devices 取 BLEDevice，从 manager_ble.advertisements
+        按同一 MAC 地址取对应的 AdvertisementData，不存在广播数据时安全降级。
 
         Args:
             scan_id: 扫描任务 ID，来自 StartScanCommand.scan_id。
 
         Returns:
-            由 manager_ble.devices 转换得到的 AgeBleDevice 列表。
+            由已发现设备转换得到的 AgeBleDevice 列表。
         """
         logger.info("Scan ACK for scan ID: %s", scan_id)
 
-        device_acks: list[AgeBleDevice] = []
+        device_discovered_event = DeviceDiscoveredEvent()
+        device_discovered_event.devices: list[AgeBleDevice] = []
 
-        # manager_ble.devices 是以 MAC 地址为 key、BLEDevice 为 value 的字典，
-        # 必须遍历 values() 才能拿到设备对象（直接遍历字典只会得到地址字符串）
-        for address, (device, adv) in manager_ble.devices.items():
+        # devices 的值是 BLEDevice（不是 (device, adv) 元组），
+        # 广播数据需通过同一地址从 advertisements 中单独获取
+        for address, device in manager_ble.devices.items():
+            adv = manager_ble.advertisements.get(address)
+
             device_ack = AgeBleDevice()
-            device_ack.device_id = ""
+            # 按项目约定：device_id 在 Agent 范围内等于 BLE 地址
+            device_ack.device_id = address
             device_ack.address = address
             device_ack.name = device.name or ""
-            device_ack.rssi = device.rssi or 0
+            device_ack.connected = address in manager_ble.connected_addresses
 
-            device_ack.tx_power = adv.tx_power or 0
-            for uuid in adv.service_uuids:
-                device_ack.service_uuids.append(uuid)
+            if adv is not None:
+                # RSSI / 广播字段均来自 AdvertisementData，BLEDevice 上不存在
+                device_ack.rssi = adv.rssi or 0
 
-            device_ack.local_name = adv.local_name
+                # optional 字段仅在有值时赋值，避免写入 None 触发 protobuf 异常
+                if adv.tx_power is not None:
+                    device_ack.tx_power = adv.tx_power
+                if adv.local_name is not None:
+                    device_ack.local_name = adv.local_name
 
-            for company_id, data in adv.manufacturer_data.items():
-                device_ack.manufacturer_data[company_id] = data
+                device_ack.service_uuids.extend(adv.service_uuids or [])
+                device_ack.manufacturer_data.update(
+                    adv.manufacturer_data or {}
+                )
+                device_ack.service_data.update(adv.service_data or {})
 
-            for uuid, data in adv.service_data.items():
-                device_ack.service_data[uuid] = data
+            device_discovered_event.devices.append(device_ack)
 
-            logger.info("设备信息 %s", getattr(device, "details", None))
-            device_acks.append(device_ack)
+        device_event = DeviceEvent()
+        device_event.scan_id = scan_id
+        device_event.devices.CopyFrom(device_discovered_event)
 
-        return device_acks
+        return device_event
 
 
 handle = CommandScanHandler()

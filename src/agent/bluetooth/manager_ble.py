@@ -7,8 +7,9 @@ import uuid
 import logging
 import asyncio
 
-from bleak import BleakScanner, BleakAdapter
+from bleak import BleakScanner, BleakAdapter, BleakClient
 from bleak.backends.device import BLEDevice
+from bleak.backends.scanner import AdvertisementData
 
 from proto import agent_pb2
 
@@ -19,8 +20,17 @@ class ManagerBle:
     def __init__(self):
         self.client = None
         self.scanner = None
+        # 已发现设备：MAC 地址 -> BLEDevice（连接模块依赖此结构，不可改成元组）
         self.devices: dict[str, BLEDevice] = {}
-        self.connected_devices: dict[str, BLEDevice] = {}
+        # 与 devices 配套的广播数据：MAC 地址 -> AdvertisementData
+        # bleak 3.x 中 rssi / service_uuids / tx_power / manufacturer_data 等
+        # 均在广播数据中，BLEDevice 本身只有 address / name / details 三个槽位
+        self.advertisements: dict[str, AdvertisementData] = {}
+        # 操作系统当前已连接的设备地址集合（用于标记扫描到的设备连接状态）
+        self.connected_addresses: set[str] = set()
+        # Agent 自己维护的 BleakClient 连接池（由 connect_ble 写入），
+        # 不可被系统查询到的 BLEDevice 覆盖，否则后续读写会取不到客户端
+        self.connected_devices: dict[str, BleakClient] = {}
         # 蓝牙适配器是否可用（True 表示可用）。字段名与 status() 方法区分，
         # 避免属性与方法重名导致方法被覆盖。
         self.available = True
@@ -50,37 +60,46 @@ class ManagerBle:
         adapter = await BleakAdapter.get()
 
         devices = await adapter.get_connected_devices()
-        # 重新构建当前连接设备列表
-        self.connected_devices = {
-            device.address: device
-            for device in devices
+        # 仅记录系统报告已连接的地址集合，不覆盖 connected_devices
+        # （后者由 connect_ble 保存 BleakClient 实例，供 GATT 读写使用）
+        self.connected_addresses = {
+            device.address for device in devices
         }
 
         logger.info(
             "[系统连接查询] 当前已连接设备数量: %d",
-            len(self.connected_devices)
+            len(self.connected_addresses)
         )
-
-        # 同步更新已经记录的设备状态
-        for address, device in self.devices.items():
-            device.connected = address in self.connected_devices
 
         return devices
 
-    def manage_device_enty_dto(self, device: BLEDevice):
+    def manage_device_enty_dto(
+        self,
+        device: BLEDevice,
+        adv_data: AdvertisementData = None,
+    ):
+        """登记蓝牙设备及其广播数据。
+
+        :param device: bleak 扫描得到的 BLEDevice 对象
+        :param adv_data: 与之对应的广播数据（可选，含 rssi / service_uuids 等）
         """
-        管理蓝牙设备
-        :param device: 蓝牙设备
-        :return: 管理后的蓝牙设备
-        """
-        if device.address not in self.devices:
-            logger.info("[设备管理] 地址=%s | 名称=%s | 总数=%d",
-                        device.address, device.name, len(self.devices))
-            self.devices[device.address] = device
-        else:
-            logger.info("[设备管理] 地址=%s | 名称=%s | 总数=%d",
-                        device.address, device.name, len(self.devices))
-            self.devices[device.address] = device
+        address = device.address
+        is_new = address not in self.devices
+
+        # devices 始终保存 BLEDevice，供 connect_ble 创建 BleakClient 使用
+        self.devices[address] = device
+
+        # 广播数据单独保存，供 scan_ack 构造 AgeBleDevice 使用
+        if adv_data is not None:
+            self.advertisements[address] = adv_data
+
+        logger.info(
+            "[设备管理] %s | 地址=%s | 名称=%s | 总数=%d",
+            "新增设备" if is_new else "更新设备",
+            address,
+            device.name,
+            len(self.devices),
+        )
 
     def manage_device_enty(self, device: agent_pb2.AgeBleDevice):
         """
@@ -185,7 +204,7 @@ class ManagerBle:
             len(self.devices)
         )
 
-        self.manage_device_enty_dto(device=device)
+        self.manage_device_enty_dto(device=device, adv_data=adv_data)
 
     async def discover_scan(self, timeout=10, service_uuids: list = None):
         """
@@ -213,7 +232,8 @@ class ManagerBle:
         for address, (device, adv_data) in devices.items():
             logger.info("[发现设备] %s", address)
 
-            self.manage_device_enty_dto(device=device)
+            # 同时保存 BLEDevice 与广播数据，避免 scan_ack 取不到 RSSI / UUID 等信息
+            self.manage_device_enty_dto(device=device, adv_data=adv_data)
 
     async def runtime_scan(self, timeout=30):
         """

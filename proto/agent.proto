@@ -457,22 +457,15 @@ message ScanFailedEvent {
 message DeviceEvent {
   string scan_id = 1;
   oneof event {
-    DeviceDiscoveredEvent discovered = 20;
-    DeviceUpdatedEvent updated = 21;
-    DeviceConnectedEvent connected = 22;
-    DeviceDisconnectedEvent disconnected = 23;
-    DeviceNotificationEvent notification = 24;
+    DeviceDiscoveredEvent devices = 20;
+    DeviceConnectedEvent connected = 21;
+    DeviceDisconnectedEvent disconnected = 22;
+    DeviceNotificationEvent notification = 23;
   }
 }
 
 message DeviceDiscoveredEvent {
-  AgeBleDevice device = 1;
-}
-
-message DeviceUpdatedEvent {
-  AgeBleDevice device = 1;
-  // 发生变化的字段名称
-  repeated string changed_fields = 2;
+  repeated AgeBleDevice devices = 1;
 }
 
 message DeviceConnectedEvent {
