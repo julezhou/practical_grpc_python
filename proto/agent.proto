@@ -403,13 +403,14 @@ enum CommandExecutionStatus {
   // 执行超时
   COMMAND_EXECUTION_STATUS_TIMEOUT = 5;
 }
-
+// 设备运行结果
 message DeviceOperationResult {
   string device_id = 1;
   bool connected = 2;
   string message = 3;
 }
 
+// 特征值读取结果
 message CharacteristicReadResult {
   string device_id = 1;
   string service_uuid = 2;
@@ -417,6 +418,7 @@ message CharacteristicReadResult {
   bytes data = 4;
 }
 
+// 特征值写入结果
 message CharacteristicWriteResult {
   string device_id = 1;
   string service_uuid = 2;

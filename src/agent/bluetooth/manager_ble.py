@@ -19,8 +19,8 @@ class ManagerBle:
     def __init__(self):
         self.client = None
         self.scanner = None
-        self.devices = {}
-        self.connected_devices = {}
+        self.devices: dict[str, BLEDevice] = {}
+        self.connected_devices: dict[str, BLEDevice] = {}
         # 蓝牙适配器是否可用（True 表示可用）。字段名与 status() 方法区分，
         # 避免属性与方法重名导致方法被覆盖。
         self.available = True
