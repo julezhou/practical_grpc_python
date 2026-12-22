@@ -27,7 +27,7 @@ echo "[信息] 项目根目录：$ROOT_DIR"
 
 # ---------- 目录配置 ----------
 PROTO_DIR="$ROOT_DIR/proto"
-GENERATED_DIR="$ROOT_DIR/src/agent/proto"
+GENERATED_DIR="$ROOT_DIR/src/proto"
 
 # ---------- Python 虚拟环境 ----------
 if [[ -f "$ROOT_DIR/.venv/Scripts/python.exe" ]]; then
