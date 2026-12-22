@@ -11,6 +11,7 @@ from bleak import BleakScanner, BleakAdapter, BleakClient
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
+from agent.bluetooth.mac_utils import normalize_mac
 from proto import agent_pb2
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,9 @@ class ManagerBle:
         # Agent 自己维护的 BleakClient 连接池（由 connect_ble 写入），
         # 不可被系统查询到的 BLEDevice 覆盖，否则后续读写会取不到客户端
         self.connected_devices: dict[str, BleakClient] = {}
+        # 已连接设备的最后一份快照：(BLEDevice, AdvertisementData | None)
+        # 键为归一化 MAC；扫描重置时用于保留已连接设备，防止其从结果中消失
+        self._connected_entries: dict[str, tuple[BLEDevice, AdvertisementData | None]] = {}
         # 蓝牙适配器是否可用（True 表示可用）。字段名与 status() 方法区分，
         # 避免属性与方法重名导致方法被覆盖。
         self.available = True
@@ -75,6 +79,65 @@ class ManagerBle:
         )
 
         return devices
+
+    def _active_connected_keys(self) -> set[str]:
+        """返回当前有效连接的归一化 MAC 集合（连接池 + 系统已连接）。"""
+        keys = {normalize_mac(address) for address in self.connected_addresses}
+        for address, client in self.connected_devices.items():
+            if getattr(client, "is_connected", False):
+                keys.add(normalize_mac(address))
+        return {key for key in keys if key}
+
+    def is_connected(self, address: str) -> bool:
+        """按归一化 MAC 判断设备当前是否处于连接状态。"""
+        key = normalize_mac(address)
+        return bool(key) and key in self._active_connected_keys()
+
+    def reset_scan_results(self) -> None:
+        """开始新一轮扫描前重置上次扫描结果，但保留已连接设备。
+
+        BLE 设备建立连接后通常不再发送广播，Bleak 扫描很可能发现不到它们。
+        若直接清空 devices / advertisements，已连接设备会从新列表中消失，
+        连接状态与 GATT 读写也会失真。因此这里只清除未连接设备的扫描缓存，
+        并为已连接设备保留最后一次广播数据（用于 RSSI / 服务 UUID 展示）。
+
+        注意：connected_devices（BleakClient 连接池）始终不动，保证连接实时性。
+        """
+        connected = self._active_connected_keys()
+        kept_devices: dict[str, BLEDevice] = {}
+        kept_advs: dict[str, AdvertisementData] = {}
+        self._connected_entries = {}
+
+        for address, device in self.devices.items():
+            key = normalize_mac(address)
+            if key not in connected:
+                continue
+            kept_devices[address] = device
+            adv = self.advertisements.get(address)
+            if adv is not None:
+                kept_advs[address] = adv
+            self._connected_entries[key] = (device, adv)
+
+        # 兼容连接池中已有、但旧扫描池未登记的设备
+        for address, client in self.connected_devices.items():
+            key = normalize_mac(address)
+            if key in self._connected_entries or not getattr(client, "is_connected", False):
+                continue
+            ble_address = getattr(client, "address", address)
+            device = BLEDevice(ble_address, None, {})
+            kept_devices.setdefault(ble_address, device)
+            adv = self.advertisements.get(address)
+            if adv is not None:
+                kept_advs.setdefault(ble_address, adv)
+            self._connected_entries[key] = (device, adv)
+
+        self.devices = kept_devices
+        self.advertisements = kept_advs
+        logger.info(
+            "已重置上次扫描结果；保留已连接设备 %d 台，当前连接池 %d 台",
+            len(self._connected_entries),
+            len(self.connected_devices),
+        )
 
     def manage_device_enty_dto(
         self,
@@ -188,18 +251,24 @@ class ManagerBle:
         self,
         timeout: float = 10,
         service_uuids: list = None,
-    ) -> dict[str, tuple[BLEDevice, AdvertisementData]]:
+    ) -> dict[str, tuple[BLEDevice, AdvertisementData | None]]:
         """执行一次 BLE 发现扫描并登记结果。
+
+        每次扫描前都会重置上一轮扫描结果，同时保留当前已连接设备，
+        保证扫描列表不残留旧设备、已连接设备连接状态实时准确。
 
         Args:
             timeout: 扫描时长（秒）。
             service_uuids: 可选的 Service UUID 过滤列表。
 
         Returns:
-            本次扫描发现的 {MAC 地址: (BLEDevice, AdvertisementData)}，
-            按地址去重；扫描失败时返回空字典。
+            本轮扫描发现的设备，并合并本轮未广播到的已连接设备，
+            格式为 {MAC 地址: (BLEDevice, AdvertisementData | None)}；
+            扫描失败时返回空字典。
         """
         logger.info("开始扫描，timeout=%s, service_uuids=%s", timeout, service_uuids)
+        # 1. 重置上次扫描结果（保留已连接设备与连接池）
+        self.reset_scan_results()
         scan_result: dict[str, tuple[BLEDevice, AdvertisementData]] = {}
 
         try:
@@ -220,8 +289,25 @@ class ManagerBle:
             # 同时保存 BLEDevice 与广播数据，供后续回执与连接使用
             self.manage_device_enty_dto(device=device, adv_data=adv_data)
 
-        logger.info("扫描结束，本次发现设备数：%d", len(scan_result))
-        return scan_result
+        # 2. 合并已连接但本轮未广播到的设备（连接后通常不再广播）
+        merged: dict[str, tuple[BLEDevice, AdvertisementData | None]] = dict(scan_result)
+        connected = self._active_connected_keys()
+        seen = {normalize_mac(address) for address in merged}
+        for key, (device, adv) in self._connected_entries.items():
+            if key not in connected or key in seen:
+                continue
+            if device.address not in merged:
+                merged[device.address] = (device, adv)
+                self.devices.setdefault(device.address, device)
+                if adv is not None:
+                    self.advertisements.setdefault(device.address, adv)
+
+        logger.info(
+            "扫描结束，本轮发现设备数：%d（含已连接设备共 %d）",
+            len(scan_result),
+            len(merged),
+        )
+        return merged
 
     async def runtime_scan(self, timeout=30):
         """

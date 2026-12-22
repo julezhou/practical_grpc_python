@@ -42,6 +42,7 @@ from proto.agent_pb2 import (
     StopScanCommand,
 )
 
+from agent.bluetooth.mac_utils import format_mac
 from agent.bluetooth.manager_ble import manager_ble
 from agent.protocol.agent_message import build_base
 from agent.protocol.message.command_reply import make_error
@@ -49,7 +50,7 @@ from agent.transport.mqtt_sender import sender
 
 logger = logging.getLogger(__name__)
 
-ScanResult = dict[str, tuple[BLEDevice, AdvertisementData]]
+ScanResult = dict[str, tuple[BLEDevice, Optional[AdvertisementData]]]
 
 
 def _normalize_mac(mac: str) -> str:
@@ -163,7 +164,10 @@ class CommandScanHandler:
                 continue
 
             if prefix:
-                names = ((device.name or ""), (adv.local_name or ""))
+                names = (
+                    (device.name or ""),
+                    ((adv.local_name or "") if adv is not None else ""),
+                )
                 if not any(name.lower().startswith(prefix) for name in names):
                     continue
 
@@ -204,12 +208,14 @@ class CommandScanHandler:
         device_discovered_event = DeviceDiscoveredEvent()
 
         for address, device, adv in items:
+            mac = format_mac(address)
             device_ack = AgeBleDevice()
-            # 按项目约定：device_id 在 Agent 范围内等于 BLE 地址
-            device_ack.device_id = address
-            device_ack.address = address
+            # 按项目约定：device_id 在 Agent 范围内等于 BLE 地址（统一格式避免去重分裂）
+            device_ack.device_id = mac
+            device_ack.address = mac
             device_ack.name = device.name or ""
-            device_ack.connected = address in manager_ble.connected_addresses
+            # 实时查询连接池与系统已连接集合，保证已连接设备状态准确
+            device_ack.connected = manager_ble.is_connected(mac)
             device_ack.first_seen_at = now
             device_ack.last_seen_at = now
 
