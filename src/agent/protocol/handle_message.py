@@ -10,7 +10,7 @@ from agent.protocol.message.handle_scan_event import handle as handle_scan_event
 logger = logging.getLogger(__name__)
 
 
-def handle_message(payload: bytes):
+async def handle_message(payload: bytes):
     message = AgentMessage()
     message.ParseFromString(payload)
 
@@ -20,7 +20,7 @@ def handle_message(payload: bytes):
     elif body_type == "heartbeat_ack":
         handle_heartbeat.heartbeat(message)
     elif body_type == "command":
-        handle_command.command(message)
+        await handle_command.command(message)
     elif body_type == "device_event":
         handle_device_event.device_event(message)
     elif body_type == "scan_event":
@@ -34,8 +34,8 @@ class MessageHandler:
     def __init__(self):
         pass
 
-    def message(self, payload: bytes):
-        return handle_message(payload)
+    async def message(self, payload: bytes):
+        return await handle_message(payload)
 
 
 handle = MessageHandler()

@@ -308,24 +308,20 @@ class AgeBleDevice(_message.Message):
     def __init__(self, device_id: _Optional[str] = ..., address: _Optional[str] = ..., address_type: _Optional[_Union[DeviceAddressType, str]] = ..., name: _Optional[str] = ..., rssi: _Optional[int] = ..., tx_power: _Optional[int] = ..., service_uuids: _Optional[_Iterable[str]] = ..., local_name: _Optional[str] = ..., manufacturer_data: _Optional[_Mapping[int, bytes]] = ..., service_data: _Optional[_Mapping[str, bytes]] = ..., first_seen_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., last_seen_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., connecting: _Optional[bool] = ..., connected: _Optional[bool] = ...) -> None: ...
 
 class StartScanCommand(_message.Message):
-    __slots__ = ("scan_id", "duration_seconds", "service_uuids", "name_prefix", "allow_duplicates", "adapter_id", "target_mac", "auto_connect")
+    __slots__ = ("scan_id", "duration_seconds", "service_uuids", "name_prefix", "target_mac", "auto_connect")
     SCAN_ID_FIELD_NUMBER: _ClassVar[int]
     DURATION_SECONDS_FIELD_NUMBER: _ClassVar[int]
     SERVICE_UUIDS_FIELD_NUMBER: _ClassVar[int]
     NAME_PREFIX_FIELD_NUMBER: _ClassVar[int]
-    ALLOW_DUPLICATES_FIELD_NUMBER: _ClassVar[int]
-    ADAPTER_ID_FIELD_NUMBER: _ClassVar[int]
     TARGET_MAC_FIELD_NUMBER: _ClassVar[int]
     AUTO_CONNECT_FIELD_NUMBER: _ClassVar[int]
     scan_id: str
     duration_seconds: int
     service_uuids: _containers.RepeatedScalarFieldContainer[str]
     name_prefix: str
-    allow_duplicates: bool
-    adapter_id: str
     target_mac: str
     auto_connect: bool
-    def __init__(self, scan_id: _Optional[str] = ..., duration_seconds: _Optional[int] = ..., service_uuids: _Optional[_Iterable[str]] = ..., name_prefix: _Optional[str] = ..., allow_duplicates: _Optional[bool] = ..., adapter_id: _Optional[str] = ..., target_mac: _Optional[str] = ..., auto_connect: _Optional[bool] = ...) -> None: ...
+    def __init__(self, scan_id: _Optional[str] = ..., duration_seconds: _Optional[int] = ..., service_uuids: _Optional[_Iterable[str]] = ..., name_prefix: _Optional[str] = ..., target_mac: _Optional[str] = ..., auto_connect: _Optional[bool] = ...) -> None: ...
 
 class StopScanCommand(_message.Message):
     __slots__ = ("scan_id",)

@@ -137,7 +137,7 @@ class MqttConnect:
         # Python订阅 Java -> Python 的消息
         self.mqtt_sub.subscribe()
 
-    def on_message(self, client, userdata, msg):
+    async def on_message(self, client, userdata, msg):
         """MQTT消息接收回调"""
 
         logger.info(
@@ -146,7 +146,7 @@ class MqttConnect:
         )
 
         # 将消息交给 Subscriber 处理
-        self.mqtt_sub.on_message(msg)
+        await self.mqtt_sub.on_message(msg)
 
     def on_disconnect(
             self,

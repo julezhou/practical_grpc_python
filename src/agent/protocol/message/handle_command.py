@@ -16,7 +16,7 @@ class CommandHandler:
     def __init__(self):
         pass
 
-    def command(self, message: AgentMessage):
+    async def command(self, message: AgentMessage):
         command = message.command
         ts = command.expires_at.ToDatetime(tzinfo=timezone.utc)
         logger.info(f"\n[MQTT已收到指令]: \n"
@@ -25,9 +25,9 @@ class CommandHandler:
                     f"\t\t命令优先级：{command.priority}")
         action_type = command.WhichOneof("action")
         if action_type == "start_scan":
-            scan_handle.start_scan(command.start_scan)
+            await scan_handle.start_scan(command.start_scan)
         elif action_type == "stop_scan":
-            scan_handle.start_scan(command.stop_scan)
+            await scan_handle.start_scan(command.stop_scan)
         elif action_type == "connect_device":
             connect_handle.connect_device(command.connect_device)
         elif action_type == "disconnect_device":

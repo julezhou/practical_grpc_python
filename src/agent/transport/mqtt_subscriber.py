@@ -29,7 +29,7 @@ class MqttSubscriber:
             f"result={result}, mid={mid}"
         )
 
-    def on_message(self, msg: MQTTMessage):
+    async def on_message(self, msg: MQTTMessage):
         """
         处理 Java 下发的消息
         """
@@ -44,7 +44,7 @@ class MqttSubscriber:
                 )
             except Exception:
                 pass
-            handle_message.message(msg.payload)
+            await handle_message.message(msg.payload)
 
         except Exception:
             logger.exception("MQTT消息处理异常")
