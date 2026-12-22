@@ -4,7 +4,7 @@
 # 职责：
 #   1. start_scan：按 StartScanCommand 发起 BLE 扫描，扫描完成后输出回执；
 #   2. stop_scan ：停止指定的扫描任务；
-#   3. scan_ack  ：输出扫描回执日志，并构造已发现设备的 protobuf 列表。
+#   3. scan_ack  ：输出扫描回执日志，并构造发现设备事件（DeviceEvent）。
 #
 # 数据结构约定（与 manager_ble 保持一致）：
 #   - manager_ble.devices        : dict[str, BLEDevice]
@@ -23,7 +23,13 @@ from __future__ import annotations
 
 import logging
 
-from proto.agent_pb2 import AgeBleDevice, StartScanCommand, StopScanCommand, DeviceDiscoveredEvent, DeviceEvent
+from proto.agent_pb2 import (
+    AgeBleDevice,
+    DeviceDiscoveredEvent,
+    DeviceEvent,
+    StartScanCommand,
+    StopScanCommand,
+)
 from agent.bluetooth.manager_ble import manager_ble
 
 logger = logging.getLogger(__name__)
@@ -61,7 +67,16 @@ class CommandScanHandler:
         logger.info("Stopping scan... scan_id=%s", message.scan_id)
 
     def scan_ack(self, scan_id: str) -> DeviceEvent:
-        """输出扫描回执日志，并构造已发现设备的 protobuf 列表。
+        """输出扫描回执日志，并构造发现设备事件（DeviceEvent）。
+
+        协议结构（agent.proto）：
+            DeviceEvent.scan_id
+            DeviceEvent.event = DeviceDiscoveredEvent（oneof 中的 devices 分支）
+            DeviceDiscoveredEvent.devices = repeated AgeBleDevice
+
+        注意：protobuf 的 repeated 字段不允许直接赋值（即使带类型注解的
+        `obj.devices: list[...] = []` 也会触发 setattr，抛 AttributeError），
+        只能使用 append / extend 追加元素。
 
         从 manager_ble.devices 取 BLEDevice，从 manager_ble.advertisements
         按同一 MAC 地址取对应的 AdvertisementData，不存在广播数据时安全降级。
@@ -70,12 +85,9 @@ class CommandScanHandler:
             scan_id: 扫描任务 ID，来自 StartScanCommand.scan_id。
 
         Returns:
-            由已发现设备转换得到的 AgeBleDevice 列表。
+            携带本次发现设备列表的 DeviceEvent。
         """
-        logger.info("Scan ACK for scan ID: %s", scan_id)
-
         device_discovered_event = DeviceDiscoveredEvent()
-        device_discovered_event.devices: list[AgeBleDevice] = []
 
         # devices 的值是 BLEDevice（不是 (device, adv) 元组），
         # 广播数据需通过同一地址从 advertisements 中单独获取
@@ -111,6 +123,7 @@ class CommandScanHandler:
         device_event.scan_id = scan_id
         device_event.devices.CopyFrom(device_discovered_event)
 
+        logger.info(f"[设备回执] {device_event}")
         return device_event
 
 
