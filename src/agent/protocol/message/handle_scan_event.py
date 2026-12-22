@@ -11,7 +11,7 @@ class ScanEventHandler:
 
     def scan_event(self, message: AgentMessage):
         scan_event = message.scan_event
-        print(f"Received scan event: {scan_event}")
+        logger.info("Received scan event: %s", scan_event)
 
 
 handle = ScanEventHandler()

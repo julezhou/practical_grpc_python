@@ -26,6 +26,9 @@ class ManagerBle:
         # bleak 3.x 中 rssi / service_uuids / tx_power / manufacturer_data 等
         # 均在广播数据中，BLEDevice 本身只有 address / name / details 三个槽位
         self.advertisements: dict[str, AdvertisementData] = {}
+        # protobuf 设备台账（供旧接口 manage_device_enty 使用，
+        # 与 BLEDevice 池分开，避免污染 devices 契约）
+        self.proto_devices: dict[str, agent_pb2.AgeBleDevice] = {}
         # 操作系统当前已连接的设备地址集合（用于标记扫描到的设备连接状态）
         self.connected_addresses: set[str] = set()
         # Agent 自己维护的 BleakClient 连接池（由 connect_ble 写入），
@@ -102,53 +105,28 @@ class ManagerBle:
         )
 
     def manage_device_enty(self, device: agent_pb2.AgeBleDevice):
-        """
-        管理蓝牙设备
+        """登记 protobuf 格式的设备信息到 proto_devices 台账。
+
+        注意：不写入 self.devices（该字典保存 bleak 的 BLEDevice，
+        供 connect_ble 创建 BleakClient 使用，两者类型不可混用）。
         """
         address = device.address
+        is_new = address not in self.proto_devices
 
-        if address not in self.devices:
-            logger.info("[新增设备] %s", address)
-
-            self.devices[address] = agent_pb2.AgeBleDevice()
-            self.devices[address].CopyFrom(device)
-
-        else:
-            logger.info("[更新设备] %s", address)
-
-            target = self.devices[address]
-
-            # 保留原来的 device_id
-            target.name = device.name
-            target.rssi = device.rssi
-            target.local_name = device.local_name
-            target.tx_power = device.tx_power
-
-            # repeated 字段：先清空再更新
-            target.ClearField("service_uuids")
-            target.service_uuids.extend(device.service_uuids)
-
-            # map 字段：先清空再更新
-            target.manufacturer_data.clear()
-            target.manufacturer_data.update(device.manufacturer_data)
-
-            target.service_data.clear()
-            target.service_data.update(device.service_data)
-
-            # 更新连接状态
-            target.connected = device.connected
-            target.connecting = device.connecting
+        # 整体替换，保证 device_id / 时间戳 / repeated / map 字段同步更新
+        stored = agent_pb2.AgeBleDevice()
+        stored.CopyFrom(device)
+        self.proto_devices[address] = stored
 
         logger.info(
-            "[设备管理] 地址=%s | 名称=%s | 已连接=%s | 连接中=%s | 总数=%d",
+            "[设备管理] %s | 地址=%s | 名称=%s | 已连接=%s | 总数=%d",
+            "新增设备" if is_new else "更新设备",
             address,
-            self.devices[address].name,
-            self.devices[address].connected,
-            self.devices[address].connecting,
-            len(self.devices)
+            stored.name,
+            stored.connected,
+            len(self.proto_devices),
         )
-
-        return self.devices[address]
+        return stored
 
     def build_device(
             self,
@@ -206,34 +184,44 @@ class ManagerBle:
 
         self.manage_device_enty_dto(device=device, adv_data=adv_data)
 
-    async def discover_scan(self, timeout=10, service_uuids: list = None):
+    async def discover_scan(
+        self,
+        timeout: float = 10,
+        service_uuids: list = None,
+    ) -> dict[str, tuple[BLEDevice, AdvertisementData]]:
+        """执行一次 BLE 发现扫描并登记结果。
+
+        Args:
+            timeout: 扫描时长（秒）。
+            service_uuids: 可选的 Service UUID 过滤列表。
+
+        Returns:
+            本次扫描发现的 {MAC 地址: (BLEDevice, AdvertisementData)}，
+            按地址去重；扫描失败时返回空字典。
         """
-        发现扫描
-        @param timeout: 扫描超时时间
-        @param service_uuids: 扫描服务UUID
-        @return: 扫描结果列表
-        """
-        logger.info("开始扫描...")
-        devices = dict()
+        logger.info("开始扫描，timeout=%s, service_uuids=%s", timeout, service_uuids)
+        scan_result: dict[str, tuple[BLEDevice, AdvertisementData]] = {}
+
         try:
             self.available = True
-            devices = await BleakScanner.discover(
+            scan_result = await BleakScanner.discover(
                 timeout=timeout,
                 return_adv=True,
-                service_uuids=service_uuids
+                service_uuids=service_uuids,
             )
             await self.get_connected_devices()
-            logger.info("扫描结束")
-        except Exception as e:
+        except Exception:
             self.available = False
-            logger.error(f"扫描时出错: {e}")
-        logger.info("扫描结束")
+            logger.exception("扫描时出错")
+            return {}
 
-        for address, (device, adv_data) in devices.items():
+        for address, (device, adv_data) in scan_result.items():
             logger.info("[发现设备] %s", address)
-
-            # 同时保存 BLEDevice 与广播数据，避免 scan_ack 取不到 RSSI / UUID 等信息
+            # 同时保存 BLEDevice 与广播数据，供后续回执与连接使用
             self.manage_device_enty_dto(device=device, adv_data=adv_data)
+
+        logger.info("扫描结束，本次发现设备数：%d", len(scan_result))
+        return scan_result
 
     async def runtime_scan(self, timeout=30):
         """

@@ -18,10 +18,18 @@ from __future__ import annotations
 import asyncio
 import logging
 
+import psutil
+from proto.agent_pb2 import AgentHeartbeat, AgentRunState
+
+import agent.config.app_info as app_info
 from agent.bluetooth.manager_ble import ManagerBle
 from agent.bluetooth.connect_ble import ConnectBle
-from agent.transport.mqtt_connect import MqttConnect
 from agent.core.service_manager import ServiceManager
+from agent.protocol.agent_message import build_base
+from agent.protocol.message.command.handle_command_scan import handle as scan_handle
+from agent.config.system_info import SystemInfo
+from agent.transport.mqtt_connect import MqttConnect
+from agent.transport.mqtt_sender import sender
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +53,9 @@ class AgentApplication:
 
         # ----- MQTT 传输 -----
         self.mqtt_connect: MqttConnect = MqttConnect()
+
+        # 心跳后台任务（会话服务启动后创建，停机时取消）
+        self._heartbeat_task: asyncio.Task | None = None
 
         # 标记应用是否处于运行状态
         self._running = False
@@ -75,6 +86,14 @@ class AgentApplication:
             start=self._start_mqtt,
             stop=self._stop_mqtt,
             depends_on=("bluetooth",),
+        )
+
+        # 会话服务：Broker 就绪后发送 AgentHello 并维持心跳（依赖 MQTT）
+        self._service_manager.register(
+            "session",
+            start=self._start_session,
+            stop=self._stop_session,
+            depends_on=("mqtt",),
         )
 
     # ------------------------------------------------------------------
@@ -113,6 +132,57 @@ class AgentApplication:
         """停止 MQTT 服务：断开连接并停止网络循环。"""
         logger.info("MQTT 服务停止中…")
         self.mqtt_connect.stop()
+
+    # ------------------------------------------------------------------
+    # 会话服务：握手 + 心跳
+    # ------------------------------------------------------------------
+
+    async def _start_session(self) -> None:
+        """等待 Broker 就绪后发送 AgentHello，并启动周期心跳。"""
+        logger.info("会话服务初始化中，等待 MQTT 连接…")
+        if not await self.mqtt_connect.wait_connected(timeout=10):
+            logger.warning("MQTT 尚未连接，跳过本次握手；连接恢复后需重新握手")
+            return
+
+        app_info.info.set_run_state(AgentRunState.AGENT_RUN_STATE_RUNNING)
+        hello = SystemInfo().system_info
+        sender.send(hello)
+        logger.info("已发送 AgentHello，等待 Java 网关 Welcome")
+
+        self._heartbeat_task = asyncio.create_task(self._heartbeat_loop())
+
+    async def _stop_session(self) -> None:
+        """停止心跳任务并更新运行状态。"""
+        app_info.info.set_run_state(AgentRunState.AGENT_RUN_STATE_STOPPING)
+        if self._heartbeat_task is not None:
+            self._heartbeat_task.cancel()
+            try:
+                await self._heartbeat_task
+            except asyncio.CancelledError:
+                pass
+            self._heartbeat_task = None
+        logger.info("会话服务已停止")
+
+    async def _heartbeat_loop(self) -> None:
+        """按服务端下发的间隔周期发送 AgentHeartbeat。"""
+        while True:
+            interval = max(1, int(app_info.info.heartbeat_interval_seconds))
+            await asyncio.sleep(interval)
+
+            if not sender.is_ready:
+                continue
+
+            heartbeat = AgentHeartbeat()
+            heartbeat.state = app_info.info.run_state
+            heartbeat.active_scan_count = len(scan_handle._active_scans)
+            heartbeat.connected_device_count = len(self.manager_ble.connected_devices)
+            heartbeat.memory_usage_percent = psutil.virtual_memory().percent
+            heartbeat.cpu_usage_percent = psutil.cpu_percent(interval=None)
+
+            envelope = build_base()
+            envelope.heartbeat.CopyFrom(heartbeat)
+            sender.send(envelope)
+            logger.debug("已发送心跳 generation=%s", envelope.session_generation)
 
     # ------------------------------------------------------------------
     # 生命周期

@@ -45,16 +45,15 @@ class ConnectBle:
             # 遍历已经扫描到的设备
             target_address = None
 
-            for address, device_info in manager_ble.devices.items():
-
-                # 获取设备 UUID
-                device_uuid = getattr(device_info, "metadata", {}).get(
-                    "uuids", []
-                )
+            for address in manager_ble.devices:
+                # bleak 3.x 的 BLEDevice 没有 metadata 属性，
+                # 广播 Service UUID 保存在 manager_ble.advertisements 中
+                adv = manager_ble.advertisements.get(address)
+                service_uuids = adv.service_uuids if adv is not None else []
 
                 # 忽略大小写进行匹配
                 if uuid.lower() in [
-                    item.lower() for item in device_uuid
+                    item.lower() for item in service_uuids
                 ]:
                     target_address = address
                     break
@@ -227,27 +226,26 @@ class ConnectBle:
             self,
             address: str,
             uuid: str,
-            duration: float = 30
+            duration: float = 30,
+            callback=None,
     ):
-        """
-        BLE 数据通知（实时接收）
+        """BLE 数据通知（实时接收）。
 
         :param address: 设备地址
         :param uuid: 特征 UUID
         :param duration: 监听时长，None 表示持续监听
+        :param callback: 自定义通知回调 (sender, data)；默认仅打印日志
         """
         client = None
         notify_started = False
+        handler = callback or self.notification_handler
 
         try:
             # 获取已经连接的客户端
             client = self._get_client(address)
 
             # 开启通知
-            await client.start_notify(
-                uuid,
-                self.notification_handler
-            )
+            await client.start_notify(uuid, handler)
 
             notify_started = True
 

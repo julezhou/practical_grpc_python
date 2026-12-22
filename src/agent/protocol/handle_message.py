@@ -25,8 +25,11 @@ async def handle_message(payload: bytes):
         handle_device_event.device_event(message)
     elif body_type == "scan_event":
         handle_scan_event.scan_event(message)
+    elif body_type == "notice":
+        logger.warning("[服务端通知] type=%s message=%s",
+                       message.notice.type, message.notice.message)
     else:
-        print("Unknown message body type")
+        logger.warning("未知消息 body 类型：%s", body_type)
     return body_type
 
 

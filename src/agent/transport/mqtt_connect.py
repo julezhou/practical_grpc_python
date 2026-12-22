@@ -30,6 +30,7 @@ import agent.config.app_info as app_info
 
 from agent.transport.mqtt_subscriber import MqttSubscriber
 from agent.transport.mqtt_publisher import MqttPublisher
+from agent.transport.mqtt_sender import sender
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,8 @@ class MqttConnect:
         # asyncio 主事件循环引用：由 start() 在异步上下文中捕获，
         # 用于把 paho 后台线程收到的消息转交主循环执行
         self._loop: Optional[asyncio.AbstractEventLoop] = None
+        # 用于通知应用层「Broker 连接已就绪」的事件（发 Hello 前等待）
+        self._connected_event: Optional[asyncio.Event] = None
 
     def _build_client(self) -> None:
         """创建并配置 MQTT 客户端（注册回调、认证、发布/订阅器）。"""
@@ -85,6 +88,9 @@ class MqttConnect:
         self.mqtt_push = MqttPublisher(self.client, self.up_topic)
         self.mqtt_sub = MqttSubscriber(self.client, self.down_topic)
 
+        # 绑定统一上行发送器，供协议层发布 Hello / 心跳 / 事件 / 回执
+        sender.bind(self.mqtt_push)
+
     def start(self) -> mqtt.Client:
         """以非阻塞方式建立 MQTT 连接并启动网络循环。
 
@@ -97,9 +103,11 @@ class MqttConnect:
         # 记录主事件循环：AgentApplication 在 async 上下文中调用本方法
         try:
             self._loop = asyncio.get_running_loop()
+            self._connected_event = asyncio.Event()
         except RuntimeError:
             # 纯同步代码直接调用时不存在运行中的循环，走临时循环兜底
             self._loop = None
+            self._connected_event = None
 
         self._build_client()
 
@@ -129,9 +137,42 @@ class MqttConnect:
             logger.exception("MQTT 断开连接异常")
         finally:
             self.client.loop_stop()
-            # 清理主循环引用，避免停机后继续向已结束的循环投递任务
+            # 解绑发送器并清理主循环引用，避免停机后继续投递任务
+            sender.unbind()
             self._loop = None
+            self._connected_event = None
             logger.info("MQTT 网络循环已停止")
+
+    async def wait_connected(self, timeout: float = 10) -> bool:
+        """等待 Broker 连接成功（供握手流程使用）。
+
+        Args:
+            timeout: 最长等待秒数。
+
+        Returns:
+            超时前完成连接返回 True，否则返回 False。
+        """
+        if self._connected_event is None:
+            return False
+        try:
+            await asyncio.wait_for(self._connected_event.wait(), timeout=timeout)
+            return True
+        except asyncio.TimeoutError:
+            logger.warning("等待 MQTT Broker 连接超时（%.1fs）", timeout)
+            return False
+
+    def _set_connected_state(self, connected: bool) -> None:
+        """在 asyncio 主循环中更新连接状态事件（跨线程安全）。"""
+        if self._connected_event is None:
+            return
+        if self._loop is not None and not self._loop.is_closed():
+            self._loop.call_soon_threadsafe(
+                self._connected_event.set if connected else self._connected_event.clear
+            )
+        elif connected:
+            self._connected_event.set()
+        else:
+            self._connected_event.clear()
 
     # ------------------------------------------------------------------
     # paho 回调（由 paho 后台网络线程同步调用，必须是普通 def）
@@ -156,6 +197,9 @@ class MqttConnect:
         # Python 订阅 Java -> Python 的下行指令
         self.mqtt_sub.subscribe()
 
+        # 通知主循环：Broker 已就绪，可以发送 AgentHello 握手
+        self._set_connected_state(True)
+
     def on_message(self, client, userdata, msg: mqtt.MQTTMessage) -> None:
         """MQTT 消息接收回调（同步方法，由 paho 后台线程调用）。
 
@@ -175,6 +219,7 @@ class MqttConnect:
     ) -> None:
         """MQTT 断开连接回调。"""
         logger.warning("[MQTT连接断开]: %s", reason_code)
+        self._set_connected_state(False)
 
     # ------------------------------------------------------------------
     # 回调桥接：paho 同步线程 -> asyncio 主事件循环
@@ -212,3 +257,6 @@ class MqttConnect:
             logger.warning("MQTT 消息处理任务被取消")
         except Exception:
             logger.exception("MQTT 消息处理协程执行异常")
+
+
+mqtt_connect = MqttConnect()
